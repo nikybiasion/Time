@@ -19,7 +19,8 @@ void cc_SettingStruct::setup()
         cc_prefs.putUInt("wifiMode", WIFI_MODE_AP);
         cc_prefs.putString("wifiSSID", WIFI_AP_SSID);
         cc_prefs.putString("wifiPASS", WIFI_AP_PWD);
-        cc_prefs.putInt("timeZone", 0);
+        cc_prefs.putFloat("timeZone", 0);
+        cc_prefs.putBool("daylight", 0);
         cc_prefs.putUInt("version",0);
         cc_prefs.putBool("nvsInit", true);
     }
