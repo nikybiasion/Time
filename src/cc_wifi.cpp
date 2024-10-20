@@ -1,0 +1,64 @@
+#include "cc_wifi.h"
+#include "cc_settings.h"
+#include "WiFi.h"
+
+static void WiFiEvent(WiFiEvent_t event) {
+  switch(event) {
+    case ARDUINO_EVENT_WIFI_AP_START:
+      WiFi.softAPsetHostname("CoolClockAP");
+      break;
+    case ARDUINO_EVENT_WIFI_STA_START:
+      WiFi.setHostname("CoolClock");
+      break;
+    case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
+      WiFi.begin("", "");
+    default:
+      break;
+  }
+}
+
+void initWifiAP() {
+  WiFi.begin();
+  delay( 500 );
+  WiFi.mode( WIFI_MODE_AP );
+
+  WiFi.softAP(cc_settings.wifiSSID, cc_settings.wifiPASS);
+
+}
+
+bool initWifiClient() {
+  uint32_t timeWaited = 0;
+
+  WiFi.mode(WIFI_MODE_STA);
+
+  Serial.println("Connecting to: " + String(cc_settings.wifiSSID));
+  WiFi.begin(cc_settings.wifiSSID, cc_settings.wifiPASS);
+
+  while(WiFi.status() != WL_CONNECTED) {
+    if(timeWaited >= 30) {
+      Serial.println("Connection timeout");
+      return false;
+    }
+    delay(5);
+    timeWaited = timeWaited + 10;
+  }
+
+  Serial.println("WiFi connected");
+  Serial.println("IP address: " + String(WiFi.localIP().toString().c_str()));
+
+  return true;
+}
+
+void initWifi() {
+  WiFi.onEvent(WiFiEvent);
+
+  if (cc_settings.wifiMode == WIFI_MODE_AP)
+	initWifiAP();
+  else
+    if(!initWifiClient()) {
+      Serial.println("Failed to connect to WiFi Network");
+      Serial.println("Starting up in AP mode instead!");
+      initWifiAP();
+    }
+
+}

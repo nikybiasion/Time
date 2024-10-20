@@ -1,0 +1,21 @@
+#include "Preferences.h"
+#include "cc_wifi.h"
+
+#define RW_MODE false
+#define RO_MODE true
+
+struct cc_SettingStruct{
+    uint8_t wifiMode;
+    char wifiSSID[MAX_WIFI_STR];
+    char wifiPASS[MAX_WIFI_STR];
+    float_t timeZone;
+    uint8_t version;
+
+    void setup();
+    void load();
+    void save();
+    void defaults();
+    bool SanityCheck();
+};
+
+extern cc_SettingStruct cc_settings;
