@@ -3,12 +3,16 @@
 
 #define RW_MODE false
 #define RO_MODE true
+#define MAX_TZ_STR 45
 
-struct cc_SettingStruct{
+struct cc_SettingStruct
+{
     uint8_t wifiMode;
     char wifiSSID[MAX_WIFI_STR];
     char wifiPASS[MAX_WIFI_STR];
-    float_t timeZone;
+    char timeZone[MAX_TZ_STR];
+    char tzCode[MAX_TZ_STR];
+    // bool daylight;
     uint8_t version;
 
     void setup();

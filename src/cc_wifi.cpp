@@ -17,12 +17,13 @@ static void WiFiEvent(WiFiEvent_t event) {
   }
 }
 
-void initWifiAP() {
+void initWifiAP(const char* wifiSSID,const char* wifiPASS) {
   WiFi.begin();
   delay( 500 );
+  Serial.println("Init Wifi AP");
   WiFi.mode( WIFI_MODE_AP );
 
-  WiFi.softAP(cc_settings.wifiSSID, cc_settings.wifiPASS);
+  WiFi.softAP(wifiSSID, wifiPASS);
 
 }
 
@@ -35,7 +36,7 @@ bool initWifiClient() {
   WiFi.begin(cc_settings.wifiSSID, cc_settings.wifiPASS);
 
   while(WiFi.status() != WL_CONNECTED) {
-    if(timeWaited >= 30) {
+    if(timeWaited >= 30000) {
       Serial.println("Connection timeout");
       return false;
     }
@@ -53,12 +54,12 @@ void initWifi() {
   WiFi.onEvent(WiFiEvent);
 
   if (cc_settings.wifiMode == WIFI_MODE_AP)
-	initWifiAP();
+	initWifiAP(cc_settings.wifiSSID,cc_settings.wifiPASS);
   else
     if(!initWifiClient()) {
       Serial.println("Failed to connect to WiFi Network");
       Serial.println("Starting up in AP mode instead!");
-      initWifiAP();
+      initWifiAP(WIFI_AP_SSID,WIFI_AP_PWD);
     }
 
 }

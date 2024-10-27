@@ -1,61 +1,75 @@
 #include "ESPAsyncWebServer.h"
 #include "SPIFFS.h"
 #include "ElegantOTA.h"
+#include "cc_settings.h"
+#include "cc_web.h"
 
 AsyncWebServer server(80);
+String statusMessage="";
 
 String processor(const String &var)
 {
     Serial.println(var);
-    if (var == "STATE")
-        return "banane";
+    if (var == "STATUS"){
+        String status=statusMessage;
+        statusMessage="";
+        return status;
+    }
     return String();
 }
 
 void initWebServer()
 {
-    ElegantOTA.begin(&server);
-    if (!SPIFFS.begin(true))
-    {
-        Serial.println("An Error has occurred while mounting SPIFFS");
-        return;
-    }
-    // Route for root / web page
+  ElegantOTA.begin(&server);
 
-    server.on("/", HTTP_GET, [](AsyncWebServerRequest *request)
-              { request->send(SPIFFS, "/index.html", String(), false, processor); });
+  if (!SPIFFS.begin(true))
+  {
+    Serial.println("An Error has occurred while mounting SPIFFS");
+    return;
+  }
 
-    // Route to load style.css file
-    server.on("/style.css", HTTP_GET, [](AsyncWebServerRequest *request)
-              { request->send(SPIFFS, "/style.css", "text/css"); });
+  server.on("/", HTTP_GET, [](AsyncWebServerRequest *request)
+            { request->send(SPIFFS, "/index.html", "text/html",false,processor);});
+  server.on("/style.css", HTTP_GET, [](AsyncWebServerRequest *request)
+            { request->send(SPIFFS, "/style.css", "text/css"); });
+  server.on("/jquery.js", HTTP_GET, [](AsyncWebServerRequest *request)
+            { request->send(SPIFFS, "/jquery.js", "text/javascript"); });
+  server.on("/utils.js", HTTP_GET, [](AsyncWebServerRequest *request)
+            { request->send(SPIFFS, "/utils.js", "text/javascript"); });
+  server.on("/tz.json", HTTP_GET, [](AsyncWebServerRequest *request)
+            { request->send(SPIFFS, "/tz.json", "text/json"); });
+  server.on("/gettimezone", HTTP_GET, [](AsyncWebServerRequest *request)
+            { request->send(200, "text/text", String(cc_settings.timeZone)); });
+  server.on("/wifiMode", HTTP_GET, [](AsyncWebServerRequest *request)
+            { request->send(200, "text/text", String(cc_settings.wifiMode)); });
+  server.on("/wifiSSID", HTTP_GET, [](AsyncWebServerRequest *request)
+            { request->send(200, "text/text", String(cc_settings.wifiSSID)); });
+  server.on("/wifiPASS", HTTP_GET, [](AsyncWebServerRequest *request)
+            { request->send(200, "text/text", String(cc_settings.wifiPASS)); });
+  server.on("/set", HTTP_GET, [](AsyncWebServerRequest *request)
+            {
 
-    server.on("/get", HTTP_GET, [](AsyncWebServerRequest *request)
-              {
-    float_t tz;
     int args = request->args();
-for(int i=0;i<args;i++){
-  Serial.printf("ARG[%s]: %s\n", request->argName(i).c_str(), request->arg(i).c_str());
-}
+    for(int i=0;i<args;i++){
+      Serial.printf("ARG[%s]: %s\n", request->argName(i).c_str(), request->arg(i).c_str());
+    }
 
-    if (request->getParam("timezone")->value() != "") {
-      tz = request->getParam("timezone")->value().toFloat();
+    if (request->getParam("tzselect")->value() != "") {
+      request->getParam("tzselect")->value().toCharArray(cc_settings.timeZone,MAX_TZ_STR);
+    }
+    if (request->getParam("wifiSSID")->value() != "") {
+      request->getParam("wifiSSID")->value().toCharArray(cc_settings.wifiSSID,MAX_WIFI_STR);
     } 
-    /*// GET input2 value on <ESP_IP>/get?input2=<inputMessage>
-    if (request->getParam(PARAM_2)->value() != "") {
-      inputMessage2 = request->getParam(PARAM_2)->value();
-    } else {
-      inputMessage2 = "none";
-    }
-    // GET input3 value on <ESP_IP>/get?input3=<inputMessage>
-    if (request->getParam(PARAM_3)->value() != "") {
-      inputMessage3 = request->getParam(PARAM_3)->value();
-    } else {
-      inputMessage3 = "none";
-    }
-    Serial.println(inputParam1 + ": " + inputMessage1);
-    Serial.println(inputParam2 + ": " + inputMessage2);
-    Serial.println(inputParam3 + ": " + inputMessage3);*/
-    request->send(200, "text/html", "HTTP GET request sent to your ESP on input field (" + String(tz) + ") with value: " + "<br><a href=\"/\">Return to Home Page</a>"); });
+    if (request->getParam("wifiPASS")->value() != "") {
+      request->getParam("wifiPASS")->value().toCharArray(cc_settings.wifiPASS,MAX_WIFI_STR);
+    } 
+    if (request->getParam("wifiMode")->value() != "") {
+      cc_settings.wifiMode=request->getParam("wifiMode")->value().toInt();
+    } 
 
-    server.begin();
+    cc_settings.save();
+    statusMessage="Settings saved";
+    request->redirect("/");});
+
+  server.begin();
 }

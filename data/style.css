@@ -27,3 +27,14 @@ html {
     background-color: #f44336;
   }
   
+  #tzsearch{
+    margin:none;
+    width: 200px;
+  }
+  
+  #tzselect{
+    margin:none;
+    width: 200px;
+    border-top: none;
+    outline: none;
+  }
