@@ -6,6 +6,9 @@
 
 #include "cc_wifi.h"
 
+bool alarmEnabled;
+bool alarmTriggered;
+bool alarmPlaying;
 struct cc_SettingStruct cc_settings;
 Preferences cc_prefs;
 

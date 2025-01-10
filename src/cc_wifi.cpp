@@ -11,7 +11,8 @@ static void WiFiEvent(WiFiEvent_t event) {
       WiFi.setHostname("CoolClock");
       break;
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
-      WiFi.begin("", "");
+      //WiFi.begin("", "");
+      WiFi.reconnect();
     default:
       break;
   }
@@ -43,7 +44,7 @@ bool initWifiClient() {
     delay(5);
     timeWaited = timeWaited + 10;
   }
-
+  WiFi.setSleep(false);
   Serial.println("WiFi connected");
   Serial.println("IP address: " + String(WiFi.localIP().toString().c_str()));
 

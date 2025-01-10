@@ -5,6 +5,10 @@
 #define RO_MODE true
 #define MAX_TZ_STR 45
 
+extern bool alarmEnabled;
+extern bool alarmTriggered;
+extern bool alarmPlaying;
+
 struct cc_SettingStruct
 {
     uint8_t wifiMode;

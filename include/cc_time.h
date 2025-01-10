@@ -3,3 +3,7 @@
 
 void setupTime();
 void getLocalTime();
+void checkAlarm();
+
+//test
+void setAlarm(int h, int m);

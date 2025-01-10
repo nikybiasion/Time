@@ -6,47 +6,116 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" type="text/css" href="style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
   <script src="jquery.js"></script>
   <script src="utils.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+    integrity="sha512-9usAa10IRO0HhonpyAIVpjrylPvoDwiPUiKdWk5t3PyolY1cOd4DSE0Ga+ri4AuTroPR5aQvXU9xC6qOPnzFeg=="
+    crossorigin="anonymous" referrerpolicy="no-referrer" />
 </head>
 
 <body>
-  <h1>Cool Clock Web Server</h1>
-  <p>%STATUS%</p>
-  <form action="/set">
-    <div><input type="search" name="tzsearch" id="tzsearch"></div>
-    <div id="tzselectcontainer">
-      <select name="tzselect" id="tzselect" size=6>
-        <!--onfocus='this.size=6;' onblur='this.size=6;' onfocusout='this.size=null;' onchange='this.size=6; this.blur();'-->
+  <header>
 
-      </select>
+    <h1>Cool Clock Web Server</h1>
+    <p id="statusMessage">%STATUS%</p>
+  </header>
+  <div class="container">
+    <input type="checkbox" id="menu-toggle">
+    <label for="menu-toggle" class="menu-toggle">
+      <i class="fas fa-bars"></i>
+    </label>
+    <aside class="sidebar" id="sidebar">
+      <h2>Opzioni</h2>
+      <ul id="menu">
+        <li><a href="#configurazione">Configurazione</a></li>
+        <li><a href="#sveglia">Sveglia</a></li>
+        <li><a href="#audio">Audio</a></li>
+        <li><a href="/update">Update</a></li>
+      </ul>
+    </aside>
+    <main>
+      <div class="content">
+          <div id="content-wrapper">
+          <div id="configurazione" class="content-section">
+            <h1>Configurazione</h1>
+            <form id="myForm" action="/set">
+              <!--<div><input type="text" name="tzsearch" id="tzsearch" placeholder="Timezone search..."></div>
+              <div id="tzselectcontainer">
+                <select name="tzselect" id="tzselect" size=6>
+          
 
-      </select>
-    </div>
-    <div id="wifisettings">
-      <div id="wifimodediv">
-      <fieldset>
-        <legend>Select a wifi mode:</legend>
-        <div>
-          <input type="radio" id="AP" name="wifiMode" value=2 checked />
-          <label for="AP">Access Point</label>
-        </div>
-        <div>
-          <input type="radio" id="STA" name="wifiMode" value=1 />
-          <label for="STA">Client</label>
-        </div>
-      </fieldset>
-      </div>
-      <div id="wifissiddiv">
-        <label for="wifiSSID">wifiSSID</label><input type="text" name="wifiSSID" id="wifiSSID">
-      </div>
-      <div id="wifipassdiv">
-        <label for="wifiPASS">wifipass</label><input type="text" name="wifiPASS" id="wifiPASS">
-      </div>
-    </div>
-    <p><input type="submit" value="Save"></p>
-  </form>
+                </select>
+              </div>-->
+              <div class="timezone-search">
+                <input type="text" id="tzinput" name="timezone" placeholder="Timezone search...">
+                <button type="button" id="clear-timezone" style="display: none;">X</button>
+                <div id="timezone-results" class="results-box"></div>
+              </div>
+
+              <div id="wifisettings">
+                <div id="wifimodediv">
+                  <fieldset>
+                    <legend>Select a wifi mode:</legend>
+                    <label>
+                      <input type="radio" id="AP" name="wifiMode" value=2 checked />Access Point
+                    </label>
+                    <label>
+                      <input type="radio" id="STA" name="wifiMode" value=1 />Client
+                    </label>
+                  </fieldset>
+                </div>
+                <div id="wifissiddiv">
+                  <label for="wifiSSID">wifiSSID</label><input type="text" name="wifiSSID" id="wifiSSID">
+                </div>
+                <div id="wifipassdiv">
+                  <label for="wifiPASS">wifipass</label><input type="text" name="wifiPASS" id="wifiPASS">
+                </div>
+              </div>
+              <p><input type="submit" value="Save"></p>
+            </form>
+          </div>
+          <div id="sveglia" class="content-section">
+            <h1>Sveglia</h1>
+            <p>Imposta la tua sveglia qui.</p>
+            <form id="alarmForm">
+              <label for="alarmTime">Orario:</label>
+              <input type="time" id="alarmTime" name="alarmTime" required><br><br>
   
+              <div class="days-of-week">
+                  <label><input type="checkbox" name="daysOfWeek" value="0"> Dom</label>
+                  <label><input type="checkbox" name="daysOfWeek" value="1"> Lun</label>
+                  <label><input type="checkbox" name="daysOfWeek" value="2"> Mar</label>
+                  <label><input type="checkbox" name="daysOfWeek" value="3"> Mer</label>
+                  <label><input type="checkbox" name="daysOfWeek" value="4"> Gio</label>
+                  <label><input type="checkbox" name="daysOfWeek" value="5"> Ven</label>
+                  <label><input type="checkbox" name="daysOfWeek" value="6"> Sab</label>
+              </div><br>
+  
+              <label for="alarmDate">Data (Opzionale - Sovrascrive la ripetizione settimanale):</label>
+              <input type="date" id="alarmDate" name="alarmDate"><br><br>
+  
+              <label for="alarmLabel">Etichetta (Opzionale):</label>
+              <input type="text" id="alarmLabel" name="alarmLabel" placeholder="Es. Sveglia per la palestra"><br><br>
+  
+              <div id="errorMessage" class="error-message" style="display: none;"></div>
+  
+              <button id="setalarm" type="submit">Imposta Sveglia</button>
+          </form>
+          </div>
+          <div id="audio" class="content-section">
+            <h1>Audio</h1>
+            <p>Riproduci i tuoi brani preferiti.</p>
+            <audio controls>
+              <source src="audio/song.mp3" type="audio/mpeg">
+              Il tuo browser non supporta la riproduzione di questo file audio.
+            </audio>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="alarm.js"></script>
 </body>
 
 </html>
