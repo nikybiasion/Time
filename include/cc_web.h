@@ -1,2 +1,0 @@
-void initWebServer();
-void otaCheckReboot();
