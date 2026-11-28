@@ -32,6 +32,7 @@ fun SettingsScreen(
     var snoozeMin by remember(state.settings) { mutableFloatStateOf(state.settings.snoozeMinutes.toFloat()) }
     var autoStopMin by remember(state.settings) { mutableFloatStateOf(state.settings.autoStopMinutes.toFloat()) }
     var brightness by remember(state.settings) { mutableFloatStateOf(state.settings.displayBrightness.toFloat()) }
+    var blinkColon by remember(state.settings) { mutableStateOf(state.settings.blinkColon) }
     var defVolume by remember(state.settings) { mutableFloatStateOf(state.settings.defaultVolume.toFloat()) }
     var ghRepo by remember(state.githubRepo) { mutableStateOf(state.githubRepo) }
 
@@ -74,6 +75,15 @@ fun SettingsScreen(
                 Text("Luminosità display: ${brightness.roundToInt()}/7", style = MaterialTheme.typography.labelMedium)
                 Slider(value = brightness, onValueChange = { brightness = it }, valueRange = 0f..7f, steps = 6)
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("Due punti lampeggianti", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = blinkColon, onCheckedChange = { blinkColon = it })
+                }
+
                 Text("Volume predefinito: ${defVolume.roundToInt()}/21", style = MaterialTheme.typography.labelMedium)
                 Slider(value = defVolume, onValueChange = { defVolume = it }, valueRange = 1f..21f)
 
@@ -86,6 +96,7 @@ fun SettingsScreen(
                                 snoozeMinutes = snoozeMin.roundToInt(),
                                 autoStopMinutes = autoStopMin.roundToInt(),
                                 displayBrightness = brightness.roundToInt(),
+                                blinkColon = blinkColon,
                                 defaultVolume = defVolume.roundToInt()
                             )
                         )

@@ -90,7 +90,11 @@ void displayLoop() {
             s_display.displayRaw(blank, -1);
         }
     } else {
-        s_colonOn = !s_colonOn;
+        if (g_settings.blinkColon) {
+            s_colonOn = !s_colonOn;
+        } else {
+            s_colonOn = true;
+        }
         s_display.displayTime(t.tm_hour, t.tm_min, s_colonOn);
     }
 }

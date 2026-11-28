@@ -1,4 +1,6 @@
 #include <Arduino.h>
+#include <esp_bt.h>
+#include <esp_heap_caps.h>
 #include "cc_storage.h"
 #include "cc_display.h"
 #include "cc_pir.h"
@@ -30,12 +32,24 @@ void setup() {
         return;
     }
 
-    // Normal WiFi mode (BLE is never initialized -> full RAM available for AudioI2S)
+    // Release all Bluetooth controller memory (~64 KB internal DRAM) in WiFi-only mode
+    Serial.printf("[MEM] Before BT release: free=%u, maxBlock=%u\n",
+                  (unsigned)ESP.getFreeHeap(),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    esp_bt_mem_release(ESP_BT_MODE_BTDM);
+    Serial.printf("[MEM] After BT release:  free=%u, maxBlock=%u\n",
+                  (unsigned)ESP.getFreeHeap(),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+
     sdInit();
     timeSetup();
     audioInit();
     alarmInit();
     apiInit();
+
+    Serial.printf("[MEM] Setup complete:    free=%u, maxBlock=%u\n",
+                  (unsigned)ESP.getFreeHeap(),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
 }
 
 void loop() {

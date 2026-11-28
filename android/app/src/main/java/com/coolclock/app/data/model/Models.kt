@@ -37,7 +37,8 @@ data class DeviceSettingsDto(
     val snoozeMinutes: Int = 5,
     val autoStopMinutes: Int = 15,
     val defaultVolume: Int = 10,
-    val displayBrightness: Int = 3
+    val displayBrightness: Int = 3,
+    val blinkColon: Boolean = false
 )
 
 @Serializable

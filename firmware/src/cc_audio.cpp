@@ -5,7 +5,7 @@
 #include <Audio.h>
 #include <SD.h>
 
-static Audio s_audio;
+static Audio* s_audio = nullptr;
 
 enum class AudioCmdType : uint8_t {
     PLAY_SD,
@@ -68,15 +68,15 @@ static void updateSharedState(bool playing, uint8_t vol, AudioSourceType st, con
 }
 
 static bool startSdFile(const char* path) {
-    if (!sdIsMounted() || !path || strlen(path) == 0) return false;
+    if (!s_audio || !sdIsMounted() || !path || strlen(path) == 0) return false;
     String p = String(path);
     if (!p.startsWith("/")) p = "/" + p;
     if (!SD.exists(p)) {
         Serial.printf("[AUDIO] SD file not found: %s\n", p.c_str());
         return false;
     }
-    Serial.printf("[AUDIO] Playing SD: %s\n", p.c_str());
-    return s_audio.connecttoFS(SD, p.c_str());
+    Serial.printf("[AUDIO] Playing SD: %s (freeHeap=%u)\n", p.c_str(), (unsigned)ESP.getFreeHeap());
+    return s_audio->connecttoFS(SD, p.c_str());
 }
 
 static void triggerFallback() {
@@ -97,16 +97,18 @@ static void triggerFallback() {
 }
 
 static void audioTask(void* param) {
-    s_audio.setPinout(I2S_BLCK, I2S_LRC, I2S_DOUT);
-    s_audio.forceMono(true);
+    s_audio = new Audio();
+    s_audio->setBufsize(8192, 0);
+    s_audio->setPinout(I2S_BLCK, I2S_LRC, I2S_DOUT);
+    s_audio->forceMono(true);
     s_lastAppliedVol = g_settings.defaultVolume;
-    s_audio.setVolume(s_lastAppliedVol);
+    s_audio->setVolume(s_lastAppliedVol);
 
     AudioCmd cmd;
     for (;;) {
         while (xQueueReceive(s_cmdQueue, &cmd, 0) == pdPASS) {
             if (cmd.type == AudioCmdType::STOP) {
-                s_audio.stopSong();
+                s_audio->stopSong();
                 s_wantPlaying = false;
                 s_fadeActive = false;
                 s_eofFlag = false;
@@ -116,10 +118,10 @@ static void audioTask(void* param) {
                 uint8_t v = (cmd.volume > 21) ? 21 : cmd.volume;
                 s_fadeActive = false;
                 s_lastAppliedVol = v;
-                s_audio.setVolume(v);
-                updateSharedState(s_audio.isRunning(), v, s_sourceType, s_currentSource);
+                s_audio->setVolume(v);
+                updateSharedState(s_audio->isRunning(), v, s_sourceType, s_currentSource);
             } else if (cmd.type == AudioCmdType::PLAY_SD) {
-                s_audio.stopSong();
+                s_audio->stopSong();
                 s_eofFlag = false;
                 s_streamDropFlag = false;
                 s_loopMode = cmd.loop;
@@ -134,11 +136,11 @@ static void audioTask(void* param) {
                     s_fadeStartMs = millis();
                     s_fadeDurationMs = (uint32_t)cmd.fadeInSec * 1000UL;
                     s_lastAppliedVol = 1;
-                    s_audio.setVolume(1);
+                    s_audio->setVolume(1);
                 } else {
                     s_fadeActive = false;
                     s_lastAppliedVol = targetVol;
-                    s_audio.setVolume(targetVol);
+                    s_audio->setVolume(targetVol);
                 }
 
                 if (startSdFile(cmd.source)) {
@@ -149,7 +151,7 @@ static void audioTask(void* param) {
                     updateSharedState(false, s_lastAppliedVol, AudioSourceType::SD_MP3, "");
                 }
             } else if (cmd.type == AudioCmdType::PLAY_URL) {
-                s_audio.stopSong();
+                s_audio->stopSong();
                 s_eofFlag = false;
                 s_streamDropFlag = false;
                 s_loopMode = cmd.loop;
@@ -164,15 +166,15 @@ static void audioTask(void* param) {
                     s_fadeStartMs = millis();
                     s_fadeDurationMs = (uint32_t)cmd.fadeInSec * 1000UL;
                     s_lastAppliedVol = 1;
-                    s_audio.setVolume(1);
+                    s_audio->setVolume(1);
                 } else {
                     s_fadeActive = false;
                     s_lastAppliedVol = targetVol;
-                    s_audio.setVolume(targetVol);
+                    s_audio->setVolume(targetVol);
                 }
 
-                Serial.printf("[AUDIO] Connecting radio: %s\n", cmd.source);
-                if (s_audio.connecttohost(cmd.source)) {
+                Serial.printf("[AUDIO] Connecting radio: %s (freeHeap=%u)\n", cmd.source, (unsigned)ESP.getFreeHeap());
+                if (s_audio->connecttohost(cmd.source)) {
                     s_wantPlaying = true;
                     updateSharedState(true, s_lastAppliedVol, AudioSourceType::WEB_RADIO, cmd.source);
                 } else {
@@ -189,14 +191,14 @@ static void audioTask(void* param) {
                 s_fadeActive = false;
                 if (s_lastAppliedVol != s_fadeTargetVol) {
                     s_lastAppliedVol = s_fadeTargetVol;
-                    s_audio.setVolume(s_lastAppliedVol);
+                    s_audio->setVolume(s_lastAppliedVol);
                     updateSharedState(true, s_lastAppliedVol, s_sourceType, s_activePath);
                 }
             } else {
                 uint8_t stepVol = 1 + (uint8_t)(((uint32_t)(s_fadeTargetVol - 1) * elapsed) / s_fadeDurationMs);
                 if (stepVol != s_lastAppliedVol) {
                     s_lastAppliedVol = stepVol;
-                    s_audio.setVolume(s_lastAppliedVol);
+                    s_audio->setVolume(s_lastAppliedVol);
                     updateSharedState(true, s_lastAppliedVol, s_sourceType, s_activePath);
                 }
             }
@@ -220,7 +222,7 @@ static void audioTask(void* param) {
         }
 
         if (s_wantPlaying) {
-            s_audio.loop();
+            s_audio->loop();
             vTaskDelay(pdMS_TO_TICKS(1));
         } else {
             vTaskDelay(pdMS_TO_TICKS(20));
@@ -229,7 +231,7 @@ static void audioTask(void* param) {
 }
 
 void audioInit() {
-    s_cmdQueue = xQueueCreate(8, sizeof(AudioCmd));
+    s_cmdQueue = xQueueCreate(4, sizeof(AudioCmd));
     s_stateMutex = xSemaphoreCreateMutex();
     xTaskCreatePinnedToCore(
         audioTask,

@@ -163,6 +163,7 @@ void apiInit() {
         doc["autoStopMinutes"]   = g_settings.autoStopMinutes;
         doc["defaultVolume"]     = g_settings.defaultVolume;
         doc["displayBrightness"] = g_settings.displayBrightness;
+        doc["blinkColon"]        = g_settings.blinkColon;
         sendJson(req, 200, doc);
     });
 
@@ -214,6 +215,9 @@ void apiInit() {
             uint8_t b = doc["displayBrightness"].as<uint8_t>();
             g_settings.displayBrightness = (b > 7) ? 7 : b;
             displaySetBrightness(g_settings.displayBrightness);
+        }
+        if (!doc["blinkColon"].isNull()) {
+            g_settings.blinkColon = doc["blinkColon"].as<bool>();
         }
 
         settingsSave();

@@ -52,6 +52,7 @@ struct DeviceSettings {
     uint8_t autoStopMinutes         = 15;
     uint8_t defaultVolume           = 10; // 0..21
     uint8_t displayBrightness       = 3;  // 0..7
+    bool blinkColon                 = false;
     bool forceBle                   = false;
 };
 

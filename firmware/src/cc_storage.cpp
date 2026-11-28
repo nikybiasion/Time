@@ -59,6 +59,7 @@ void settingsLoad() {
     g_settings.autoStopMinutes   = s_prefs.getUChar("autoStop", 15);
     g_settings.defaultVolume     = s_prefs.getUChar("defVol", 10);
     g_settings.displayBrightness = s_prefs.getUChar("bright", 3);
+    g_settings.blinkColon        = s_prefs.getBool("blinkCol", false);
     g_settings.forceBle          = s_prefs.getBool("forceBle", false);
     s_prefs.end();
 
@@ -86,6 +87,7 @@ void settingsSave() {
     s_prefs.putUChar("autoStop", g_settings.autoStopMinutes);
     s_prefs.putUChar("defVol", g_settings.defaultVolume);
     s_prefs.putUChar("bright", g_settings.displayBrightness);
+    s_prefs.putBool("blinkCol", g_settings.blinkColon);
     s_prefs.putBool("forceBle", g_settings.forceBle);
     s_prefs.end();
 }
