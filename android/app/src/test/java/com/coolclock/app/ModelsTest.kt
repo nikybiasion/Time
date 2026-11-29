@@ -3,8 +3,10 @@ package com.coolclock.app
 import com.coolclock.app.data.model.AlarmDto
 import com.coolclock.app.data.model.DeviceStatus
 import com.coolclock.app.data.network.ApiClient
+import com.coolclock.app.data.ota.AppUpdater
 import com.coolclock.app.ui.screens.formatDaysMask
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,7 +43,9 @@ class ModelsTest {
     fun formatDaysMask_formatsCorrectly() {
         assertEquals("Una volta", formatDaysMask(0, ""))
         assertEquals("Lun–Ven", formatDaysMask(0b0111110, ""))
+        assertEquals("Weekend", formatDaysMask(0b1000001, ""))
         assertEquals("Tutti i giorni", formatDaysMask(0b1111111, ""))
+        assertEquals("Lun, Mer, Dom", formatDaysMask((1 shl 1) or (1 shl 3) or (1 shl 0), ""))
         assertEquals("Data: 2026-12-25", formatDaysMask(0, "2026-12-25"))
     }
 
@@ -51,5 +55,14 @@ class ModelsTest {
         val status = ApiClient.json.decodeFromString(DeviceStatus.serializer(), raw)
         assertEquals("2.0.0", status.fwVersion)
         assertTrue(status.playing)
+    }
+
+    @Test
+    fun isNewerVersion_comparesSemverProperly() {
+        assertTrue(AppUpdater.isNewerVersion("v2.1.0", "2.0.1"))
+        assertTrue(AppUpdater.isNewerVersion("2.1.1", "2.1.0"))
+        assertTrue(AppUpdater.isNewerVersion("v3.0.0", "2.9.9"))
+        assertFalse(AppUpdater.isNewerVersion("v2.1.0", "2.1.0"))
+        assertFalse(AppUpdater.isNewerVersion("v2.0.1", "2.1.0"))
     }
 }

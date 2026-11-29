@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.BluetoothSearching
+import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -76,7 +76,7 @@ fun BleSetupScreen(
                 enabled = !state.bleBusy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.BluetoothSearching, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.BluetoothSearching, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (state.bleScanning) "Scansione in corso..." else "Cerca CoolClock-Setup")
             }

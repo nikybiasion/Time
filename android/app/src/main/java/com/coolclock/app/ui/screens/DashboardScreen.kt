@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.coolclock.app.data.model.GithubAssetDto
 import com.coolclock.app.ui.UiState
 import kotlin.math.roundToInt
 
@@ -24,7 +26,8 @@ fun DashboardScreen(
     onVolumeChange: (Int) -> Unit,
     onRefresh: () -> Unit,
     onOpenBleSetup: () -> Unit,
-    onSelectHost: (String) -> Unit
+    onSelectHost: (String) -> Unit,
+    onDownloadAppUpdate: (GithubAssetDto) -> Unit
 ) {
     var manualHost by remember(state.host) { mutableStateOf(state.host) }
 
@@ -35,6 +38,35 @@ fun DashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // App update banner (GitHub Releases)
+        val apkAsset = state.availableAppUpdate?.assets?.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+        if (state.availableAppUpdate != null && apkAsset != null) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Aggiornamento app disponibile: ${state.availableAppUpdate.tagName}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    state.appUpdateProgress?.let { p ->
+                        LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                    }
+                    Button(
+                        onClick = { onDownloadAppUpdate(apkAsset) },
+                        enabled = state.appUpdateProgress == null
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (state.appUpdateProgress == null) "Aggiorna app" else "Download ${(state.appUpdateProgress * 100).roundToInt()}%")
+                    }
+                }
+            }
+        }
         // Connection header card
         Card(
             colors = CardDefaults.cardColors(
@@ -108,7 +140,7 @@ fun DashboardScreen(
                             Text("Connetti")
                         }
                         OutlinedButton(onClick = onOpenBleSetup) {
-                            Icon(Icons.Default.BluetoothSearching, contentDescription = null)
+                            Icon(Icons.AutoMirrored.Filled.BluetoothSearching, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text("Setup BLE")
                         }

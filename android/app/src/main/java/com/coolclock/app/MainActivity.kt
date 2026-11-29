@@ -10,7 +10,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.coolclock.app.data.model.AlarmDto
 import com.coolclock.app.ui.CoolClockViewModel
 import com.coolclock.app.ui.screens.*
 import com.coolclock.app.ui.theme.CoolClockTheme
@@ -30,14 +32,23 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CoolClockApp(vm: CoolClockViewModel = viewModel()) {
     val state by vm.ui.collectAsState()
+    val context = LocalContext.current
     var currentTab by remember { mutableIntStateOf(0) }
     var showBleSetup by remember { mutableStateOf(false) }
+    var editingAlarm by remember { mutableStateOf<AlarmDto?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(state.snackbarMessage) {
         state.snackbarMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             vm.clearSnackbar()
+        }
+    }
+
+    LaunchedEffect(state.pendingInstallApk) {
+        state.pendingInstallApk?.let { apkFile ->
+            context.startActivity(vm.createInstallIntent(apkFile))
+            vm.consumePendingInstallApk()
         }
     }
 
@@ -49,6 +60,23 @@ fun CoolClockApp(vm: CoolClockViewModel = viewModel()) {
             onStopScan = { vm.stopBleScan() },
             onProvision = { dev, ssid, pass, tz ->
                 vm.provisionBle(dev, ssid, pass, tz) { showBleSetup = false }
+            }
+        )
+        return
+    }
+
+    editingAlarm?.let { alarm ->
+        AlarmEditorScreen(
+            initial = alarm,
+            sdFiles = state.sdFiles,
+            radios = state.radios,
+            isPlaying = state.status.playing,
+            onPreviewPlay = { type, src, vol -> vm.playSource(type, src, vol, 0) },
+            onPreviewStop = { vm.stopPlayer() },
+            onCancel = { editingAlarm = null },
+            onSave = { updated ->
+                vm.saveAlarm(updated)
+                editingAlarm = null
             }
         )
         return
@@ -98,11 +126,12 @@ fun CoolClockApp(vm: CoolClockViewModel = viewModel()) {
                     onVolumeChange = { vm.setVolume(it) },
                     onRefresh = { vm.refreshAll() },
                     onOpenBleSetup = { showBleSetup = true },
-                    onSelectHost = { vm.setDeviceHost(it) }
+                    onSelectHost = { vm.setDeviceHost(it) },
+                    onDownloadAppUpdate = { vm.downloadAndInstallAppUpdate(it) }
                 )
                 1 -> AlarmsScreen(
                     state = state,
-                    onSaveAlarm = { vm.saveAlarm(it) },
+                    onEditAlarm = { editingAlarm = it },
                     onToggleAlarm = { a, en -> vm.toggleAlarm(a, en) },
                     onDeleteAlarm = { vm.deleteAlarm(it) }
                 )
@@ -124,7 +153,8 @@ fun CoolClockApp(vm: CoolClockViewModel = viewModel()) {
                     onReboot = { vm.rebootDevice() },
                     onUploadLocalOta = { vm.uploadLocalOta(it) },
                     onCheckGithub = { vm.checkGithubRelease(it) },
-                    onFlashGithubAsset = { vm.flashGithubAsset(it) }
+                    onFlashGithubAsset = { vm.flashGithubAsset(it) },
+                    onDownloadAppUpdate = { vm.downloadAndInstallAppUpdate(it) }
                 )
             }
         }

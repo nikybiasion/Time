@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.coolclock.app.BuildConfig
 import com.coolclock.app.data.ble.BleProvisioningManager
 import com.coolclock.app.data.ble.ScannedBleDevice
 import com.coolclock.app.data.model.*
@@ -13,6 +14,7 @@ import com.coolclock.app.data.network.ApiClient
 import com.coolclock.app.data.network.CoolClockApi
 import com.coolclock.app.data.network.DiscoveredDevice
 import com.coolclock.app.data.network.NsdDiscoveryManager
+import com.coolclock.app.data.ota.AppUpdater
 import com.coolclock.app.data.ota.OtaManager
 import com.coolclock.app.data.prefs.AppPreferences
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +26,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 
 data class UiState(
     val host: String = "coolclock.local",
@@ -37,9 +40,12 @@ data class UiState(
     val bleDevices: List<ScannedBleDevice> = emptyList(),
     val bleScanning: Boolean = false,
     val bleBusy: Boolean = false,
-    val githubRepo: String = "",
+    val githubRepo: String = "nikybiasion/Time",
     val latestRelease: GithubReleaseDto? = null,
+    val availableAppUpdate: GithubReleaseDto? = null,
     val otaProgress: Float? = null,
+    val appUpdateProgress: Float? = null,
+    val pendingInstallApk: File? = null,
     val uploadingMp3: Boolean = false,
     val snackbarMessage: String? = null
 )
@@ -49,6 +55,7 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
     private val nsdManager = NsdDiscoveryManager(app)
     val bleManager = BleProvisioningManager(app)
     private val otaManager = OtaManager(app)
+    private val appUpdater = AppUpdater(app)
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
@@ -56,6 +63,7 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
     private var api: CoolClockApi = ApiClient.create("coolclock.local")
     private var bleScanJob: Job? = null
     private var nsdJob: Job? = null
+    private var didAutoCheckUpdate = false
 
     init {
         viewModelScope.launch {
@@ -68,6 +76,10 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             prefs.githubRepo.collect { repo ->
                 _ui.update { it.copy(githubRepo = repo) }
+                if (!didAutoCheckUpdate && repo.isNotBlank()) {
+                    didAutoCheckUpdate = true
+                    checkAppUpdateSilently(repo)
+                }
             }
         }
         startPolling()
@@ -325,13 +337,57 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
             setGithubRepo(ownerRepo)
             val res = otaManager.fetchLatestGithubRelease(ownerRepo)
             res.onSuccess { rel ->
-                _ui.update { it.copy(latestRelease = rel) }
+                val hasNewerApp = rel.assets.any { it.name.endsWith(".apk", ignoreCase = true) } &&
+                    AppUpdater.isNewerVersion(rel.tagName, BuildConfig.VERSION_NAME)
+                _ui.update {
+                    it.copy(
+                        latestRelease = rel,
+                        availableAppUpdate = if (hasNewerApp) rel else null
+                    )
+                }
                 showMsg("Ultima release trovata: ${rel.tagName}")
             }.onFailure { err ->
                 showMsg("Errore GitHub: ${err.message}")
             }
         }
     }
+
+    private fun checkAppUpdateSilently(ownerRepo: String) {
+        viewModelScope.launch {
+            val res = otaManager.fetchLatestGithubRelease(ownerRepo)
+            res.onSuccess { rel ->
+                val hasNewerApp = rel.assets.any { it.name.endsWith(".apk", ignoreCase = true) } &&
+                    AppUpdater.isNewerVersion(rel.tagName, BuildConfig.VERSION_NAME)
+                _ui.update {
+                    it.copy(
+                        latestRelease = rel,
+                        availableAppUpdate = if (hasNewerApp) rel else null
+                    )
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallAppUpdate(asset: GithubAssetDto) {
+        viewModelScope.launch {
+            _ui.update { it.copy(appUpdateProgress = 0.01f) }
+            val res = appUpdater.downloadApk(asset.downloadUrl, asset.name) { p ->
+                _ui.update { it.copy(appUpdateProgress = p) }
+            }
+            _ui.update { it.copy(appUpdateProgress = null) }
+            res.onSuccess { file ->
+                _ui.update { it.copy(pendingInstallApk = file) }
+            }.onFailure { err ->
+                showMsg("Errore download APK: ${err.message}")
+            }
+        }
+    }
+
+    fun consumePendingInstallApk() {
+        _ui.update { it.copy(pendingInstallApk = null) }
+    }
+
+    fun createInstallIntent(file: File) = appUpdater.createInstallIntent(file)
 
     fun flashGithubAsset(asset: GithubAssetDto) {
         viewModelScope.launch {

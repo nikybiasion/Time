@@ -12,8 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.coolclock.app.BuildConfig
 import com.coolclock.app.data.model.DeviceSettingsDto
 import com.coolclock.app.data.model.GithubAssetDto
+import com.coolclock.app.data.ota.AppUpdater
 import com.coolclock.app.ui.UiState
 import kotlin.math.roundToInt
 
@@ -25,7 +27,8 @@ fun SettingsScreen(
     onReboot: () -> Unit,
     onUploadLocalOta: (Uri) -> Unit,
     onCheckGithub: (String) -> Unit,
-    onFlashGithubAsset: (GithubAssetDto) -> Unit
+    onFlashGithubAsset: (GithubAssetDto) -> Unit,
+    onDownloadAppUpdate: (GithubAssetDto) -> Unit
 ) {
     var timeZone by remember(state.settings) { mutableStateOf(state.settings.timeZone) }
     var pirMode by remember(state.settings) { mutableStateOf(state.settings.defaultPirMode) }
@@ -109,15 +112,23 @@ fun SettingsScreen(
             }
         }
 
-        // OTA Card
+        // OTA & App Updates Card
         Card {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Aggiornamento Firmware OTA", style = MaterialTheme.typography.titleMedium)
-                Text("Versione attuale: v${state.status.fwVersion.ifBlank { "?" }}", style = MaterialTheme.typography.bodySmall)
+                Text("Aggiornamenti (ESP32 & App)", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Firmware: v${state.status.fwVersion.ifBlank { "?" }} · App: v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.bodySmall
+                )
 
                 state.otaProgress?.let { p ->
                     LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-                    Text("Avanzamento OTA: ${(p * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
+                    Text("Avanzamento OTA ESP32: ${(p * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
+                }
+
+                state.appUpdateProgress?.let { p ->
+                    LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                    Text("Download App APK: ${(p * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
                 }
 
                 Button(
@@ -127,39 +138,56 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Default.SystemUpdate, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Carica file .bin locale")
+                    Text("Carica file .bin locale (ESP32)")
                 }
 
                 HorizontalDivider()
-                Text("GitHub Releases (opzionale)", style = MaterialTheme.typography.labelLarge)
+                Text("GitHub Releases", style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(
                     value = ghRepo,
                     onValueChange = { ghRepo = it },
-                    label = { Text("Repository (es. utente/CoolClock)") },
+                    label = { Text("Repository (es. nikybiasion/Time)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedButton(
                     onClick = { if (ghRepo.isNotBlank()) onCheckGithub(ghRepo) },
-                    enabled = ghRepo.isNotBlank() && state.otaProgress == null,
+                    enabled = ghRepo.isNotBlank() && state.otaProgress == null && state.appUpdateProgress == null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Controlla ultima release")
                 }
 
                 state.latestRelease?.let { rel ->
-                    val binAsset = rel.assets.firstOrNull { it.name.endsWith(".bin") }
+                    val binAsset = rel.assets.firstOrNull { it.name.endsWith(".bin", ignoreCase = true) }
+                    val apkAsset = rel.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
                     Text("Ultima release: ${rel.tagName}", style = MaterialTheme.typography.titleSmall)
+
                     if (binAsset != null) {
                         Button(
                             onClick = { onFlashGithubAsset(binAsset) },
                             enabled = state.connected && state.otaProgress == null,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Installa ${binAsset.name}")
+                            Text("Aggiorna Firmware (${binAsset.name})")
                         }
                     } else {
                         Text("Nessun asset .bin trovato in questa release.", style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    if (apkAsset != null) {
+                        val isNewer = AppUpdater.isNewerVersion(rel.tagName, BuildConfig.VERSION_NAME)
+                        FilledTonalButton(
+                            onClick = { onDownloadAppUpdate(apkAsset) },
+                            enabled = state.appUpdateProgress == null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isNewer) "Aggiorna App a ${rel.tagName}" else "Reinstalla App (${apkAsset.name})")
+                        }
+                    } else {
+                        Text("Nessun asset .apk in questa release.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

@@ -20,7 +20,7 @@ class AppPreferences(private val context: Context) {
     }
 
     val githubRepo: Flow<String> = context.dataStore.data.map { prefs ->
-        prefs[KEY_GH_REPO] ?: ""
+        prefs[KEY_GH_REPO] ?: "nikybiasion/Time"
     }
 
     suspend fun setDeviceHost(host: String) {
