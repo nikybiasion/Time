@@ -106,6 +106,41 @@ static bool extractTrailingId(const String& url, const char* prefix, uint32_t& o
     return outId > 0;
 }
 
+class AlarmPutHandler : public AsyncWebHandler {
+public:
+    bool canHandle(AsyncWebServerRequest* req) const override {
+        uint32_t id = 0;
+        return req->method() == HTTP_PUT && extractTrailingId(req->url(), "/api/alarms/", id);
+    }
+    bool isRequestHandlerTrivial() const override { return false; }
+    void handleBody(AsyncWebServerRequest* req, uint8_t* data, size_t len, size_t index, size_t total) override {
+        handleJsonBody(req, data, len, index, total);
+    }
+    void handleRequest(AsyncWebServerRequest* req) override {
+        uint32_t id = 0;
+        if (!extractTrailingId(req->url(), "/api/alarms/", id)) {
+            sendError(req, 400, "Invalid ID");
+            return;
+        }
+        JsonDocument doc;
+        if (!parseRequestJson(req, doc)) {
+            sendError(req, 400, "Invalid JSON");
+            return;
+        }
+        for (auto& a : g_alarms) {
+            if (a.id == id) {
+                applyAlarmFromJson(a, doc);
+                alarmsSave();
+                JsonDocument out;
+                serializeAlarm(out.to<JsonObject>(), a);
+                sendJson(req, 200, out);
+                return;
+            }
+        }
+        sendError(req, 404, "Alarm not found");
+    }
+};
+
 void apiInit() {
     DefaultHeaders::Instance().addHeader("Access-Control-Allow-Origin", "*");
     DefaultHeaders::Instance().addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
@@ -500,30 +535,8 @@ void apiInit() {
         sendError(req, 404, "Not found");
     });
 
-    // Dynamic PUT /api/alarms/{id}
-    s_server.on("^\\/api\\/alarms\\/([0-9]+)$", HTTP_PUT, [](AsyncWebServerRequest* req) {
-        uint32_t id = 0;
-        if (!extractTrailingId(req->url(), "/api/alarms/", id)) {
-            sendError(req, 400, "Invalid ID");
-            return;
-        }
-        JsonDocument doc;
-        if (!parseRequestJson(req, doc)) {
-            sendError(req, 400, "Invalid JSON");
-            return;
-        }
-        for (auto& a : g_alarms) {
-            if (a.id == id) {
-                applyAlarmFromJson(a, doc);
-                alarmsSave();
-                JsonDocument out;
-                serializeAlarm(out.to<JsonObject>(), a);
-                sendJson(req, 200, out);
-                return;
-            }
-        }
-        sendError(req, 404, "Alarm not found");
-    }, nullptr, handleJsonBody);
+    // Dynamic PUT /api/alarms/{id} (no regex dependency)
+    s_server.addHandler(new AlarmPutHandler());
 
     s_server.begin();
     Serial.println("[API] HTTP REST server started on port 80");
