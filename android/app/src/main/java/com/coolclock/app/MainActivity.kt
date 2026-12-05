@@ -127,7 +127,8 @@ fun CoolClockApp(vm: CoolClockViewModel = viewModel()) {
                     onRefresh = { vm.refreshAll() },
                     onOpenBleSetup = { showBleSetup = true },
                     onSelectHost = { vm.setDeviceHost(it) },
-                    onDownloadAppUpdate = { vm.downloadAndInstallAppUpdate(it) }
+                    onDownloadAppUpdate = { vm.downloadAndInstallAppUpdate(it) },
+                    onFlashFirmwareUpdate = { vm.flashGithubAsset(it) }
                 )
                 1 -> AlarmsScreen(
                     state = state,

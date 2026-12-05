@@ -112,82 +112,185 @@ fun SettingsScreen(
             }
         }
 
-        // OTA & App Updates Card
+        // Redesigned Updates Card (Firmware ESP32 + App Android + Collapsible Advanced/Versions)
+        var showAdvancedUpdates by remember { mutableStateOf(false) }
+
         Card {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Aggiornamenti (ESP32 & App)", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Firmware: v${state.status.fwVersion.ifBlank { "?" }} · App: v${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.bodySmall
-                )
-
-                state.otaProgress?.let { p ->
-                    LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-                    Text("Avanzamento OTA ESP32: ${(p * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
-                }
-
-                state.appUpdateProgress?.let { p ->
-                    LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-                    Text("Download App APK: ${(p * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
-                }
-
-                Button(
-                    onClick = { binPicker.launch("application/octet-stream") },
-                    enabled = state.connected && state.otaProgress == null,
-                    modifier = Modifier.fillMaxWidth()
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.SystemUpdate, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Carica file .bin locale (ESP32)")
+                    Text("Aggiornamenti", style = MaterialTheme.typography.titleMedium)
+                    TextButton(
+                        onClick = { if (ghRepo.isNotBlank()) onCheckGithub(ghRepo) },
+                        enabled = ghRepo.isNotBlank() && !state.checkingUpdates && state.otaProgress == null && state.appUpdateProgress == null
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (state.checkingUpdates) "Controllo..." else "Controlla")
+                    }
                 }
 
-                HorizontalDivider()
-                Text("GitHub Releases", style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(
-                    value = ghRepo,
-                    onValueChange = { ghRepo = it },
-                    label = { Text("Repository (es. nikybiasion/Time)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedButton(
-                    onClick = { if (ghRepo.isNotBlank()) onCheckGithub(ghRepo) },
-                    enabled = ghRepo.isNotBlank() && state.otaProgress == null && state.appUpdateProgress == null,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Controlla ultima release")
-                }
-
-                state.latestRelease?.let { rel ->
-                    val binAsset = rel.assets.firstOrNull { it.name.endsWith(".bin", ignoreCase = true) }
-                    val apkAsset = rel.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
-                    Text("Ultima release: ${rel.tagName}", style = MaterialTheme.typography.titleSmall)
-
-                    if (binAsset != null) {
-                        Button(
-                            onClick = { onFlashGithubAsset(binAsset) },
-                            enabled = state.connected && state.otaProgress == null,
-                            modifier = Modifier.fillMaxWidth()
+                // 1. Firmware ESP32 status block
+                val fwUpdateRel = state.availableFirmwareUpdate
+                val fwUpdateAsset = fwUpdateRel?.assets?.firstOrNull { it.name.endsWith(".bin", ignoreCase = true) }
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
-                            Text("Aggiorna Firmware (${binAsset.name})")
+                            Column {
+                                Text("Firmware ESP32", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = if (state.connected) "Installato: v${state.status.fwVersion.ifBlank { "?" }}" else "ESP32 non connesso",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            AssistChip(
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        when {
+                                            !state.connected -> "Offline"
+                                            fwUpdateRel != null -> "Nuova ${fwUpdateRel.tagName}"
+                                            state.releases.isEmpty() -> "Non verificato"
+                                            else -> "Aggiornato"
+                                        }
+                                    )
+                                }
+                            )
                         }
-                    } else {
-                        Text("Nessun asset .bin trovato in questa release.", style = MaterialTheme.typography.bodySmall)
+                        state.otaProgress?.let { p ->
+                            LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                            Text("Avanzamento OTA: ${(p * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (state.connected && fwUpdateRel != null && fwUpdateAsset != null) {
+                            Button(
+                                onClick = { onFlashGithubAsset(fwUpdateAsset) },
+                                enabled = state.otaProgress == null,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.SystemUpdate, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Aggiorna Firmware a ${fwUpdateRel.tagName}")
+                            }
+                        }
+                    }
+                }
+
+                // 2. App Android status block
+                val appUpdateRel = state.availableAppUpdate
+                val appUpdateAsset = appUpdateRel?.assets?.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("App Android", style = MaterialTheme.typography.titleSmall)
+                                Text("Installata: v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            AssistChip(
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        when {
+                                            appUpdateRel != null -> "Nuova ${appUpdateRel.tagName}"
+                                            state.releases.isEmpty() -> "Non verificata"
+                                            else -> "Aggiornata"
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                        state.appUpdateProgress?.let { p ->
+                            LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                            Text("Download APK: ${(p * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (appUpdateRel != null && appUpdateAsset != null) {
+                            Button(
+                                onClick = { onDownloadAppUpdate(appUpdateAsset) },
+                                enabled = state.appUpdateProgress == null,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Aggiorna App a ${appUpdateRel.tagName}")
+                            }
+                        }
+                    }
+                }
+
+                // 3. Collapsible "Altre versioni / Avanzate" section
+                TextButton(
+                    onClick = { showAdvancedUpdates = !showAdvancedUpdates },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (showAdvancedUpdates) "Nascondi altre versioni e opzioni avanzate" else "Altre versioni / Reinstalla / Avanzate")
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = if (showAdvancedUpdates) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null
+                    )
+                }
+
+                if (showAdvancedUpdates) {
+                    HorizontalDivider()
+                    OutlinedTextField(
+                        value = ghRepo,
+                        onValueChange = { ghRepo = it },
+                        label = { Text("Repository GitHub (es. nikybiasion/Time)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedButton(
+                        onClick = { binPicker.launch("application/octet-stream") },
+                        enabled = state.connected && state.otaProgress == null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.UploadFile, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Carica file .bin locale (ESP32)")
                     }
 
-                    if (apkAsset != null) {
-                        val isNewer = AppUpdater.isNewerVersion(rel.tagName, BuildConfig.VERSION_NAME)
-                        FilledTonalButton(
-                            onClick = { onDownloadAppUpdate(apkAsset) },
-                            enabled = state.appUpdateProgress == null,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (isNewer) "Aggiorna App a ${rel.tagName}" else "Reinstalla App (${apkAsset.name})")
+                    if (state.releases.isNotEmpty()) {
+                        Text("Release disponibili su GitHub:", style = MaterialTheme.typography.labelLarge)
+                        state.releases.forEach { rel ->
+                            val relBin = rel.assets.firstOrNull { it.name.endsWith(".bin", ignoreCase = true) }
+                            val relApk = rel.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+                            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(rel.tagName, style = MaterialTheme.typography.titleSmall)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (relBin != null) {
+                                            OutlinedButton(
+                                                onClick = { onFlashGithubAsset(relBin) },
+                                                enabled = state.connected && state.otaProgress == null,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text("Firmware")
+                                            }
+                                        }
+                                        if (relApk != null) {
+                                            OutlinedButton(
+                                                onClick = { onDownloadAppUpdate(relApk) },
+                                                enabled = state.appUpdateProgress == null,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text("App APK")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
-                    } else {
-                        Text("Nessun asset .apk in questa release.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

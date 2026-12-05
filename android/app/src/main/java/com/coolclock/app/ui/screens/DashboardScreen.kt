@@ -27,7 +27,8 @@ fun DashboardScreen(
     onRefresh: () -> Unit,
     onOpenBleSetup: () -> Unit,
     onSelectHost: (String) -> Unit,
-    onDownloadAppUpdate: (GithubAssetDto) -> Unit
+    onDownloadAppUpdate: (GithubAssetDto) -> Unit,
+    onFlashFirmwareUpdate: (GithubAssetDto) -> Unit
 ) {
     var manualHost by remember(state.host) { mutableStateOf(state.host) }
 
@@ -38,7 +39,7 @@ fun DashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // App update banner (GitHub Releases)
+        // App update banner (only when newer)
         val apkAsset = state.availableAppUpdate?.assets?.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
         if (state.availableAppUpdate != null && apkAsset != null) {
             Card(
@@ -49,7 +50,7 @@ fun DashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Aggiornamento app disponibile: ${state.availableAppUpdate.tagName}",
+                        text = "Nuova versione App disponibile: ${state.availableAppUpdate.tagName}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -62,7 +63,37 @@ fun DashboardScreen(
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (state.appUpdateProgress == null) "Aggiorna app" else "Download ${(state.appUpdateProgress * 100).roundToInt()}%")
+                        Text(if (state.appUpdateProgress == null) "Aggiorna App" else "Download ${(state.appUpdateProgress * 100).roundToInt()}%")
+                    }
+                }
+            }
+        }
+
+        // Firmware update banner (only when connected and newer)
+        val binAsset = state.availableFirmwareUpdate?.assets?.firstOrNull { it.name.endsWith(".bin", ignoreCase = true) }
+        if (state.connected && state.availableFirmwareUpdate != null && binAsset != null) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Nuovo Firmware ESP32 disponibile: ${state.availableFirmwareUpdate.tagName}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    state.otaProgress?.let { p ->
+                        LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                    }
+                    Button(
+                        onClick = { onFlashFirmwareUpdate(binAsset) },
+                        enabled = state.otaProgress == null
+                    ) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (state.otaProgress == null) "Aggiorna Firmware" else "OTA ${(state.otaProgress * 100).roundToInt()}%")
                     }
                 }
             }
@@ -238,24 +269,44 @@ fun DashboardScreen(
             }
         }
 
-        // Active alarms summary
+        // Next Alarm + Active Alarms summary
         val activeAlarms = state.alarms.filter { it.enabled }
+        val nextAlarm = remember(state.alarms, state.status.minute) { computeNextAlarm(state.alarms) }
         Card {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Sveglie attive (${activeAlarms.size})", style = MaterialTheme.typography.titleMedium)
-                if (activeAlarms.isEmpty()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.Alarm, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Prossima sveglia", style = MaterialTheme.typography.titleMedium)
+                }
+                if (nextAlarm == null) {
                     Text("Nessuna sveglia attiva", style = MaterialTheme.typography.bodyMedium)
                 } else {
-                    activeAlarms.take(4).forEach { a ->
-                        Text(
-                            text = "%02d:%02d · %s".format(a.hour, a.minute, a.label.ifBlank { a.sourcePath }),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                    Text(
+                        text = formatNextAlarmSummary(nextAlarm),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (nextAlarm.alarm.label.isNotBlank()) {
+                        Text(nextAlarm.alarm.label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (activeAlarms.size > 1) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Text("Altre sveglie attive (${activeAlarms.size - 1}):", style = MaterialTheme.typography.labelMedium)
+                        activeAlarms.filter { it.id != nextAlarm.alarm.id }.take(3).forEach { a ->
+                            Text(
+                                text = "%02d:%02d · %s".format(a.hour, a.minute, a.label.ifBlank { a.sourcePath }),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                 }
             }

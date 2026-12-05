@@ -41,8 +41,11 @@ data class UiState(
     val bleScanning: Boolean = false,
     val bleBusy: Boolean = false,
     val githubRepo: String = "nikybiasion/Time",
+    val releases: List<GithubReleaseDto> = emptyList(),
     val latestRelease: GithubReleaseDto? = null,
     val availableAppUpdate: GithubReleaseDto? = null,
+    val availableFirmwareUpdate: GithubReleaseDto? = null,
+    val checkingUpdates: Boolean = false,
     val otaProgress: Float? = null,
     val appUpdateProgress: Float? = null,
     val pendingInstallApk: File? = null,
@@ -127,11 +130,36 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(snackbarMessage = msg) }
     }
 
+    private fun recomputeAvailableUpdates(
+        releases: List<GithubReleaseDto>,
+        fwVersion: String
+    ): Pair<GithubReleaseDto?, GithubReleaseDto?> {
+        val newestApp = releases.firstOrNull { rel ->
+            rel.assets.any { it.name.endsWith(".apk", ignoreCase = true) } &&
+                AppUpdater.isNewerVersion(rel.tagName, BuildConfig.VERSION_NAME)
+        }
+        val newestFw = if (fwVersion.isNotBlank()) {
+            releases.firstOrNull { rel ->
+                rel.assets.any { it.name.endsWith(".bin", ignoreCase = true) } &&
+                    AppUpdater.isNewerVersion(rel.tagName, fwVersion)
+            }
+        } else null
+        return newestApp to newestFw
+    }
+
     suspend fun refreshStatus() {
         try {
             val st = api.getStatus()
             val wasDisconnected = !_ui.value.connected
-            _ui.update { it.copy(status = st, connected = true) }
+            _ui.update { cur ->
+                val (appUpd, fwUpd) = recomputeAvailableUpdates(cur.releases, st.fwVersion)
+                cur.copy(
+                    status = st,
+                    connected = true,
+                    availableAppUpdate = appUpd,
+                    availableFirmwareUpdate = fwUpd
+                )
+            }
             if (wasDisconnected) {
                 refreshAll()
             }
@@ -335,17 +363,27 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
     fun checkGithubRelease(ownerRepo: String) {
         viewModelScope.launch {
             setGithubRepo(ownerRepo)
-            val res = otaManager.fetchLatestGithubRelease(ownerRepo)
-            res.onSuccess { rel ->
-                val hasNewerApp = rel.assets.any { it.name.endsWith(".apk", ignoreCase = true) } &&
-                    AppUpdater.isNewerVersion(rel.tagName, BuildConfig.VERSION_NAME)
+            _ui.update { it.copy(checkingUpdates = true) }
+            val res = otaManager.fetchGithubReleases(ownerRepo, 10)
+            _ui.update { it.copy(checkingUpdates = false) }
+            res.onSuccess { list ->
+                val fwVer = _ui.value.status.fwVersion
+                val (appUpd, fwUpd) = recomputeAvailableUpdates(list, fwVer)
                 _ui.update {
                     it.copy(
-                        latestRelease = rel,
-                        availableAppUpdate = if (hasNewerApp) rel else null
+                        releases = list,
+                        latestRelease = list.firstOrNull(),
+                        availableAppUpdate = appUpd,
+                        availableFirmwareUpdate = fwUpd
                     )
                 }
-                showMsg("Ultima release trovata: ${rel.tagName}")
+                val msg = when {
+                    appUpd != null && fwUpd != null -> "Nuovi aggiornamenti: App ${appUpd.tagName} e Firmware ${fwUpd.tagName}"
+                    appUpd != null -> "Nuova versione App disponibile: ${appUpd.tagName}"
+                    fwUpd != null -> "Nuovo Firmware disponibile: ${fwUpd.tagName}"
+                    else -> "Tutto aggiornato!"
+                }
+                showMsg(msg)
             }.onFailure { err ->
                 showMsg("Errore GitHub: ${err.message}")
             }
@@ -354,14 +392,16 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun checkAppUpdateSilently(ownerRepo: String) {
         viewModelScope.launch {
-            val res = otaManager.fetchLatestGithubRelease(ownerRepo)
-            res.onSuccess { rel ->
-                val hasNewerApp = rel.assets.any { it.name.endsWith(".apk", ignoreCase = true) } &&
-                    AppUpdater.isNewerVersion(rel.tagName, BuildConfig.VERSION_NAME)
+            val res = otaManager.fetchGithubReleases(ownerRepo, 10)
+            res.onSuccess { list ->
+                val fwVer = _ui.value.status.fwVersion
+                val (appUpd, fwUpd) = recomputeAvailableUpdates(list, fwVer)
                 _ui.update {
                     it.copy(
-                        latestRelease = rel,
-                        availableAppUpdate = if (hasNewerApp) rel else null
+                        releases = list,
+                        latestRelease = list.firstOrNull(),
+                        availableAppUpdate = appUpd,
+                        availableFirmwareUpdate = fwUpd
                     )
                 }
             }

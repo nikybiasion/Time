@@ -4,11 +4,14 @@ import com.coolclock.app.data.model.AlarmDto
 import com.coolclock.app.data.model.DeviceStatus
 import com.coolclock.app.data.network.ApiClient
 import com.coolclock.app.data.ota.AppUpdater
+import com.coolclock.app.ui.screens.computeNextAlarm
 import com.coolclock.app.ui.screens.formatDaysMask
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
 
 class ModelsTest {
     @Test
@@ -64,5 +67,20 @@ class ModelsTest {
         assertTrue(AppUpdater.isNewerVersion("v3.0.0", "2.9.9"))
         assertFalse(AppUpdater.isNewerVersion("v2.1.0", "2.1.0"))
         assertFalse(AppUpdater.isNewerVersion("v2.0.1", "2.1.0"))
+    }
+
+    @Test
+    fun computeNextAlarm_picksEarliestEnabled() {
+        // Saturday 2026-12-05 11:00
+        val now = LocalDateTime.of(2026, 12, 5, 11, 0)
+        val alarms = listOf(
+            AlarmDto(id = 1, hour = 7, minute = 0, daysMask = 0b0111110, enabled = true), // Mon 07:00
+            AlarmDto(id = 2, hour = 15, minute = 30, daysMask = 0, enabled = true),       // Today 15:30
+            AlarmDto(id = 3, hour = 12, minute = 0, daysMask = 0, enabled = false)        // Disabled
+        )
+        val next = computeNextAlarm(alarms, now)
+        assertNotNull(next)
+        assertEquals(2L, next!!.alarm.id)
+        assertEquals(LocalDateTime.of(2026, 12, 5, 15, 30), next.triggerAt)
     }
 }

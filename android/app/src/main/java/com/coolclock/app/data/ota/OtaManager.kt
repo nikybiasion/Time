@@ -17,6 +17,28 @@ import java.io.InputStream
 
 class OtaManager(private val context: Context) {
 
+    suspend fun fetchGithubReleases(ownerRepo: String, limit: Int = 10): Result<List<GithubReleaseDto>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val clean = ownerRepo.trim().removePrefix("https://github.com/").removeSuffix("/")
+                val req = Request.Builder()
+                    .url("https://api.github.com/repos/$clean/releases?per_page=$limit")
+                    .header("Accept", "application/vnd.github+json")
+                    .header("User-Agent", "CoolClock-Android")
+                    .build()
+                ApiClient.okHttpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        return@withContext Result.failure(IllegalStateException("GitHub HTTP ${resp.code}"))
+                    }
+                    val body = resp.body?.string() ?: return@withContext Result.failure(IllegalStateException("Empty body"))
+                    val list = ApiClient.json.decodeFromString<List<GithubReleaseDto>>(body)
+                    Result.success(list)
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
     suspend fun fetchLatestGithubRelease(ownerRepo: String): Result<GithubReleaseDto> =
         withContext(Dispatchers.IO) {
             try {

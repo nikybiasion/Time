@@ -67,6 +67,13 @@ static void updateSharedState(bool playing, uint8_t vol, AudioSourceType st, con
     }
 }
 
+static void ampSetEnabled(bool enabled) {
+    digitalWrite(I2S_SD, enabled ? HIGH : LOW);
+    if (!enabled && s_audio) {
+        s_audio->setVolume(0);
+    }
+}
+
 static bool startSdFile(const char* path) {
     if (!s_audio || !sdIsMounted() || !path || strlen(path) == 0) return false;
     String p = String(path);
@@ -82,6 +89,7 @@ static bool startSdFile(const char* path) {
 static void triggerFallback() {
     if (s_usingFallback || strlen(s_fallbackPath) == 0) {
         s_wantPlaying = false;
+        ampSetEnabled(false);
         updateSharedState(false, s_lastAppliedVol, s_sourceType, "");
         return;
     }
@@ -92,17 +100,21 @@ static void triggerFallback() {
         updateSharedState(true, s_lastAppliedVol, AudioSourceType::SD_MP3, s_fallbackPath);
     } else {
         s_wantPlaying = false;
+        ampSetEnabled(false);
         updateSharedState(false, s_lastAppliedVol, AudioSourceType::SD_MP3, "");
     }
 }
 
 static void audioTask(void* param) {
+    pinMode(I2S_SD, OUTPUT);
+    digitalWrite(I2S_SD, LOW);
+
     s_audio = new Audio();
     s_audio->setBufsize(8192, 0);
     s_audio->setPinout(I2S_BLCK, I2S_LRC, I2S_DOUT);
     s_audio->forceMono(true);
     s_lastAppliedVol = g_settings.defaultVolume;
-    s_audio->setVolume(s_lastAppliedVol);
+    ampSetEnabled(false);
 
     AudioCmd cmd;
     for (;;) {
@@ -113,12 +125,15 @@ static void audioTask(void* param) {
                 s_fadeActive = false;
                 s_eofFlag = false;
                 s_streamDropFlag = false;
+                ampSetEnabled(false);
                 updateSharedState(false, s_lastAppliedVol, s_sourceType, "");
             } else if (cmd.type == AudioCmdType::SET_VOLUME) {
                 uint8_t v = (cmd.volume > 21) ? 21 : cmd.volume;
                 s_fadeActive = false;
                 s_lastAppliedVol = v;
-                s_audio->setVolume(v);
+                if (s_wantPlaying) {
+                    s_audio->setVolume(v);
+                }
                 updateSharedState(s_audio->isRunning(), v, s_sourceType, s_currentSource);
             } else if (cmd.type == AudioCmdType::PLAY_SD) {
                 s_audio->stopSong();
@@ -129,6 +144,7 @@ static void audioTask(void* param) {
                 strlcpy(s_activePath, cmd.source, sizeof(s_activePath));
                 s_fallbackPath[0] = '\0';
 
+                ampSetEnabled(true);
                 uint8_t targetVol = (cmd.volume > 21) ? 21 : cmd.volume;
                 if (cmd.fadeInSec > 0 && targetVol > 1) {
                     s_fadeActive = true;
@@ -148,6 +164,7 @@ static void audioTask(void* param) {
                     updateSharedState(true, s_lastAppliedVol, AudioSourceType::SD_MP3, cmd.source);
                 } else {
                     s_wantPlaying = false;
+                    ampSetEnabled(false);
                     updateSharedState(false, s_lastAppliedVol, AudioSourceType::SD_MP3, "");
                 }
             } else if (cmd.type == AudioCmdType::PLAY_URL) {
@@ -159,6 +176,7 @@ static void audioTask(void* param) {
                 strlcpy(s_activePath, cmd.source, sizeof(s_activePath));
                 strlcpy(s_fallbackPath, cmd.fallback, sizeof(s_fallbackPath));
 
+                ampSetEnabled(true);
                 uint8_t targetVol = (cmd.volume > 21) ? 21 : cmd.volume;
                 if (cmd.fadeInSec > 0 && targetVol > 1) {
                     s_fadeActive = true;
@@ -211,6 +229,7 @@ static void audioTask(void* param) {
                 startSdFile(s_activePath);
             } else {
                 s_wantPlaying = false;
+                ampSetEnabled(false);
                 updateSharedState(false, s_lastAppliedVol, s_sourceType, "");
             }
         }

@@ -10,6 +10,7 @@
 #define I2S_DOUT 25
 #define I2S_LRC  32
 #define I2S_BLCK 27
+#define I2S_SD   33 // Shutdown pin (HIGH = active, LOW = muted/off)
 
 // TM1637 4-digit Display
 #define CLK 17
