@@ -1,0 +1,11 @@
+{
+  "name": "AudioI2S",
+  "version": "3.2.1",
+  "build": {
+    "srcDir": ".",
+    "srcFilter": [
+      "+<Audio.cpp>",
+      "+<mp3_decoder/mp3_decoder.cpp>"
+    ]
+  }
+}
