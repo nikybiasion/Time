@@ -110,7 +110,6 @@ static void audioTask(void* param) {
     digitalWrite(I2S_SD, LOW);
 
     s_audio = new Audio();
-    s_audio->setBufsize(8192, 0);
     s_audio->setPinout(I2S_BLCK, I2S_LRC, I2S_DOUT);
     s_audio->forceMono(true);
     s_lastAppliedVol = g_settings.defaultVolume;
