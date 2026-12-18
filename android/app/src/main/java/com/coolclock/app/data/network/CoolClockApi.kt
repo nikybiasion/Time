@@ -69,6 +69,12 @@ interface CoolClockApi {
     @POST("api/player/volume")
     suspend fun setVolume(@Body request: VolumeRequestDto): ApiResponseDto
 
+    @POST("api/time")
+    suspend fun syncTime(@Body request: TimeSyncRequestDto): ApiResponseDto
+
+    @GET("api/timezones")
+    suspend fun getTimezones(): Map<String, String>
+
     @POST("api/system/ble-mode")
     suspend fun enterBleMode(): ApiResponseDto
 

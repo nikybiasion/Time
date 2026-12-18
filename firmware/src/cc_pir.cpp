@@ -6,12 +6,23 @@ static volatile bool s_pirTriggered = false;
 static bool s_pirArmed = false;
 static uint32_t s_lastConsumeMs = 0;
 
+// Live diagnostics state
+static bool s_everDetected = false;
+static uint32_t s_lastMotionMs = 0;
+
 static void IRAM_ATTR onPirMotionISR() {
     s_pirTriggered = true;
 }
 
 void pirInit() {
     pinMode(PIRPIN, INPUT_PULLDOWN);
+}
+
+void pirLoop() {
+    if (digitalRead(PIRPIN) == HIGH) {
+        s_lastMotionMs = millis();
+        s_everDetected = true;
+    }
 }
 
 void pirArm() {
@@ -39,6 +50,17 @@ bool pirConsumeTrigger() {
         return false; // software debounce
     }
     s_lastConsumeMs = now;
+    s_lastMotionMs = now;
+    s_everDetected = true;
     Serial.println("[PIR] Motion detected!");
     return true;
+}
+
+bool pirIsMotionActive() {
+    return digitalRead(PIRPIN) == HIGH;
+}
+
+int32_t pirLastMotionAgoSec() {
+    if (!s_everDetected) return -1;
+    return (int32_t)((millis() - s_lastMotionMs) / 1000UL);
 }

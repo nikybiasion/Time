@@ -1,8 +1,12 @@
 package com.coolclock.app
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -13,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.coolclock.app.data.model.AlarmDto
+import com.coolclock.app.data.notification.AlarmNotificationManager
 import com.coolclock.app.ui.CoolClockViewModel
 import com.coolclock.app.ui.screens.*
 import com.coolclock.app.ui.theme.CoolClockTheme
@@ -37,6 +42,21 @@ fun CoolClockApp(vm: CoolClockViewModel = viewModel()) {
     var showBleSetup by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<AlarmDto?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) vm.syncAlarmNotifications()
+    }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            state.alarmNotificationsEnabled &&
+            !AlarmNotificationManager.hasNotificationPermission(context)
+        ) {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     LaunchedEffect(state.snackbarMessage) {
         state.snackbarMessage?.let { msg ->
@@ -152,6 +172,8 @@ fun CoolClockApp(vm: CoolClockViewModel = viewModel()) {
                     onSaveSettings = { vm.saveSettings(it) },
                     onEnterBleMode = { vm.enterBleMode() },
                     onReboot = { vm.rebootDevice() },
+                    onSyncTime = { vm.syncTimeFromPhone(silent = false) },
+                    onSetAlarmNotifications = { vm.setAlarmNotificationsEnabled(it) },
                     onUploadLocalOta = { vm.uploadLocalOta(it) },
                     onCheckGithub = { vm.checkGithubRelease(it) },
                     onFlashGithubAsset = { vm.flashGithubAsset(it) },

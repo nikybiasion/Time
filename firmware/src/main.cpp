@@ -61,6 +61,7 @@ void loop() {
     }
 
     displayLoop();
+    pirLoop();
     alarmLoop();
     apiLoop();
     vTaskDelay(pdMS_TO_TICKS(10));

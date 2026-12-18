@@ -13,6 +13,8 @@ data class DeviceStatus(
     val sdSizeMB: Long = 0,
     val sdStatus: String = "",
     val timeValid: Boolean = false,
+    val pirMotion: Boolean = false,
+    val pirLastMotionAgoSec: Long = -1,
     val localTime: String = "",
     val hour: Int = 0,
     val minute: Int = 0,
@@ -82,6 +84,11 @@ data class PlayRequestDto(
 @Serializable
 data class VolumeRequestDto(
     val volume: Int
+)
+
+@Serializable
+data class TimeSyncRequestDto(
+    val epoch: Long
 )
 
 @Serializable

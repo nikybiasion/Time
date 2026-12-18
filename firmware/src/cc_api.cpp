@@ -7,9 +7,11 @@
 #include "cc_display.h"
 #include "cc_sdcard.h"
 #include "cc_ota.h"
+#include "cc_pir.h"
 
 #include <ESPAsyncWebServer.h>
 #include <ArduinoJson.h>
+#include <LittleFS.h>
 #include <SD.h>
 
 static AsyncWebServer s_server(80);
@@ -157,6 +159,8 @@ void apiInit() {
         doc["sdSizeMB"]  = sdCardSizeMB();
         doc["sdStatus"]  = sdGetStatusText();
         doc["timeValid"] = timeIsValid();
+        doc["pirMotion"] = pirIsMotionActive();
+        doc["pirLastMotionAgoSec"] = pirLastMotionAgoSec();
 
         struct tm t;
         if (timeGetLocal(t)) {
@@ -476,7 +480,30 @@ void apiInit() {
         sendOk(req, "Volume updated");
     }, nullptr, handleJsonBody);
 
-    // 10. System control
+    // 10. Time sync fallback & Timezones list
+    s_server.on("/api/time", HTTP_POST, [](AsyncWebServerRequest* req) {
+        JsonDocument doc;
+        if (!parseRequestJson(req, doc) || doc["epoch"].isNull()) {
+            sendError(req, 400, "Missing epoch");
+            return;
+        }
+        int64_t epoch = doc["epoch"].as<int64_t>();
+        if (timeSetEpoch(epoch)) {
+            sendOk(req, "Time synchronized");
+        } else {
+            sendError(req, 400, "Invalid epoch");
+        }
+    }, nullptr, handleJsonBody);
+
+    s_server.on("/api/timezones", HTTP_GET, [](AsyncWebServerRequest* req) {
+        if (LittleFS.exists("/tz.json")) {
+            req->send(LittleFS, "/tz.json", "application/json");
+        } else {
+            sendError(req, 404, "tz.json not found");
+        }
+    });
+
+    // 11. System control
     s_server.on("/api/system/ble-mode", HTTP_POST, [](AsyncWebServerRequest* req) {
         g_settings.forceBle = true;
         settingsSave();

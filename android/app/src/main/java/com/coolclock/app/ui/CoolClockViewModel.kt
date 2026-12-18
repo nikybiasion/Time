@@ -14,9 +14,11 @@ import com.coolclock.app.data.network.ApiClient
 import com.coolclock.app.data.network.CoolClockApi
 import com.coolclock.app.data.network.DiscoveredDevice
 import com.coolclock.app.data.network.NsdDiscoveryManager
+import com.coolclock.app.data.notification.AlarmNotificationManager
 import com.coolclock.app.data.ota.AppUpdater
 import com.coolclock.app.data.ota.OtaManager
 import com.coolclock.app.data.prefs.AppPreferences
+import com.coolclock.app.ui.screens.computeNextAlarm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,6 +29,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import java.time.ZoneId
 
 data class UiState(
     val host: String = "coolclock.local",
@@ -50,6 +53,8 @@ data class UiState(
     val appUpdateProgress: Float? = null,
     val pendingInstallApk: File? = null,
     val uploadingMp3: Boolean = false,
+    val alarmNotificationsEnabled: Boolean = true,
+    val availableTimezones: List<String> = emptyList(),
     val snackbarMessage: String? = null
 )
 
@@ -67,8 +72,10 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
     private var bleScanJob: Job? = null
     private var nsdJob: Job? = null
     private var didAutoCheckUpdate = false
+    private var didAutoSyncTime = false
 
     init {
+        AlarmNotificationManager.ensureChannels(app)
         viewModelScope.launch {
             prefs.deviceHost.collect { host ->
                 _ui.update { it.copy(host = host) }
@@ -83,6 +90,12 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
                     didAutoCheckUpdate = true
                     checkAppUpdateSilently(repo)
                 }
+            }
+        }
+        viewModelScope.launch {
+            prefs.alarmNotificationsEnabled.collect { enabled ->
+                _ui.update { it.copy(alarmNotificationsEnabled = enabled) }
+                syncAlarmNotifications()
             }
         }
         startPolling()
@@ -160,6 +173,23 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
                     availableFirmwareUpdate = fwUpd
                 )
             }
+            if (_ui.value.alarmNotificationsEnabled) {
+                when (st.alarmState) {
+                    "ringing", "snoozed" -> AlarmNotificationManager.showRingingNotification(
+                        context = getApplication(),
+                        label = st.activeAlarmLabel,
+                        snoozed = st.alarmState == "snoozed",
+                        snoozeRemainingSec = st.snoozeRemainingSec
+                    )
+                    else -> AlarmNotificationManager.cancelRingingNotification(getApplication())
+                }
+            } else {
+                AlarmNotificationManager.cancelRingingNotification(getApplication())
+            }
+            if (!st.timeValid && !didAutoSyncTime) {
+                didAutoSyncTime = true
+                syncTimeFromPhone(silent = true)
+            }
             if (wasDisconnected) {
                 refreshAll()
             }
@@ -176,6 +206,11 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
                 val alarms = api.getAlarms()
                 val files = api.getSdFiles()
                 val radios = api.getRadios()
+                val tzs = try {
+                    api.getTimezones().keys.sorted()
+                } catch (_: Exception) {
+                    ZoneId.getAvailableZoneIds().sorted()
+                }
                 _ui.update {
                     it.copy(
                         connected = true,
@@ -183,11 +218,47 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
                         settings = settings,
                         alarms = alarms,
                         sdFiles = files,
-                        radios = radios
+                        radios = radios,
+                        availableTimezones = tzs
                     )
                 }
+                syncAlarmNotifications()
             } catch (_: Exception) {
                 _ui.update { it.copy(connected = false) }
+            }
+        }
+    }
+
+    fun syncAlarmNotifications() {
+        val cur = _ui.value
+        val next = computeNextAlarm(cur.alarms)
+        AlarmNotificationManager.updateNextAlarmNotification(
+            context = getApplication(),
+            nextAlarm = next,
+            enabled = cur.alarmNotificationsEnabled
+        )
+    }
+
+    fun setAlarmNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefs.setAlarmNotificationsEnabled(enabled)
+            _ui.update { it.copy(alarmNotificationsEnabled = enabled) }
+            syncAlarmNotifications()
+            if (!enabled) {
+                AlarmNotificationManager.cancelRingingNotification(getApplication())
+            }
+        }
+    }
+
+    fun syncTimeFromPhone(silent: Boolean = false) {
+        viewModelScope.launch {
+            try {
+                val epoch = System.currentTimeMillis() / 1000L
+                api.syncTime(TimeSyncRequestDto(epoch))
+                refreshStatus()
+                if (!silent) showMsg("Ora sincronizzata dal telefono!")
+            } catch (e: Exception) {
+                if (!silent) showMsg("Errore sincronizzazione ora: ${e.message}")
             }
         }
     }
@@ -210,6 +281,7 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
         }
         val alarms = api.getAlarms()
         _ui.update { it.copy(alarms = alarms) }
+        syncAlarmNotifications()
     }
 
     fun toggleAlarm(alarm: AlarmDto, enabled: Boolean) {
@@ -220,6 +292,7 @@ class CoolClockViewModel(app: Application) : AndroidViewModel(app) {
         api.deleteAlarm(id)
         val alarms = api.getAlarms()
         _ui.update { it.copy(alarms = alarms) }
+        syncAlarmNotifications()
     }
 
     fun playSource(sourceType: String, source: String, volume: Int, sleepTimerMin: Int) =

@@ -8,7 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +46,11 @@ fun AlarmsScreen(
     onToggleAlarm: (AlarmDto, Boolean) -> Unit,
     onDeleteAlarm: (Long) -> Unit
 ) {
+    var alarmToDelete by remember { mutableStateOf<AlarmDto?>(null) }
+    val sortedAlarms = remember(state.alarms) {
+        state.alarms.sortedWith(compareBy({ it.hour }, { it.minute }, { it.id }))
+    }
+
     Scaffold(
         floatingActionButton = {
             FloatingActionButton(onClick = {
@@ -61,7 +66,7 @@ fun AlarmsScreen(
             }
         }
     ) { padding ->
-        if (state.alarms.isEmpty()) {
+        if (sortedAlarms.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -78,7 +83,7 @@ fun AlarmsScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(state.alarms, key = { it.id }) { alarm ->
+                items(sortedAlarms, key = { it.id }) { alarm ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -113,7 +118,7 @@ fun AlarmsScreen(
                                 checked = alarm.enabled,
                                 onCheckedChange = { onToggleAlarm(alarm, it) }
                             )
-                            IconButton(onClick = { onDeleteAlarm(alarm.id) }) {
+                            IconButton(onClick = { alarmToDelete = alarm }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Elimina")
                             }
                         }
@@ -121,5 +126,30 @@ fun AlarmsScreen(
                 }
             }
         }
+    }
+
+    alarmToDelete?.let { target ->
+        val timeText = "%02d:%02d".format(target.hour, target.minute)
+        val desc = if (target.label.isNotBlank()) "$timeText (${target.label})" else timeText
+        AlertDialog(
+            onDismissRequest = { alarmToDelete = null },
+            title = { Text("Eliminare sveglia?") },
+            text = { Text("Vuoi eliminare definitivamente la sveglia $desc?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteAlarm(target.id)
+                        alarmToDelete = null
+                    }
+                ) {
+                    Text("Elimina", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { alarmToDelete = null }) {
+                    Text("Annulla")
+                }
+            }
+        )
     }
 }
