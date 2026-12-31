@@ -13,8 +13,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.coolclock.app.MainActivity
+import com.coolclock.app.R
 import com.coolclock.app.ui.screens.NextAlarmInfo
-import com.coolclock.app.ui.screens.formatNextAlarmSummary
+import com.coolclock.app.ui.screens.formatNextAlarmStatic
 import java.time.ZoneId
 
 object AlarmNotificationManager {
@@ -26,11 +27,17 @@ object AlarmNotificationManager {
 
     const val ACTION_STOP_ALARM = "com.coolclock.app.ACTION_STOP_ALARM"
     const val ACTION_SNOOZE_ALARM = "com.coolclock.app.ACTION_SNOOZE_ALARM"
+    const val ACTION_SKIP_NEXT_ALARM = "com.coolclock.app.ACTION_SKIP_NEXT_ALARM"
+
+    const val EXTRA_ALARM_ID = "extra_alarm_id"
+    const val EXTRA_SKIP_DATE = "extra_skip_date"
 
     private const val REQ_CODE_TRIGGER = 2001
     private const val REQ_CODE_OPEN_APP = 2002
     private const val REQ_CODE_STOP = 2003
     private const val REQ_CODE_SNOOZE = 2004
+    private const val REQ_CODE_SNOOZE_TRIGGER = 2005
+    private const val REQ_CODE_SKIP_NEXT = 2006
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -86,25 +93,27 @@ object AlarmNotificationManager {
             return
         }
 
-        val summary = formatNextAlarmSummary(nextAlarm)
+        val staticSummary = formatNextAlarmStatic(nextAlarm)
         val text = if (nextAlarm.alarm.label.isNotBlank()) {
-            "${nextAlarm.alarm.label} · $summary"
+            "${nextAlarm.alarm.label} · $staticSummary"
         } else {
-            summary
+            staticSummary
         }
 
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val openPending = PendingIntent.getActivity(
+        val openPending = buildOpenAppPendingIntent(context)
+        val skipDate = nextAlarm.triggerAt.toLocalDate().toString()
+        val skipPending = PendingIntent.getBroadcast(
             context,
-            REQ_CODE_OPEN_APP,
-            openIntent,
+            REQ_CODE_SKIP_NEXT,
+            Intent(context, AlarmActionReceiver::class.java)
+                .setAction(ACTION_SKIP_NEXT_ALARM)
+                .putExtra(EXTRA_ALARM_ID, nextAlarm.alarm.id)
+                .putExtra(EXTRA_SKIP_DATE, skipDate),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val notif = NotificationCompat.Builder(context, CHANNEL_NEXT_ALARM)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_stat_coolclock)
             .setContentTitle("CoolClock · Prossima sveglia")
             .setContentText(text)
             .setOngoing(true)
@@ -113,6 +122,7 @@ object AlarmNotificationManager {
             .setContentIntent(openPending)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .addAction(0, "Salta questa", skipPending)
             .build()
 
         try {
@@ -124,23 +134,52 @@ object AlarmNotificationManager {
         scheduleAlarmTrigger(context, nextAlarm)
     }
 
-    private fun scheduleAlarmTrigger(context: Context, nextAlarm: NextAlarmInfo) {
+    private fun buildOpenAppPendingIntent(context: Context): PendingIntent {
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            context,
+            REQ_CODE_OPEN_APP,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun scheduleExactOrIdle(
+        context: Context,
+        triggerAtMillis: Long,
+        requestCode: Int
+    ) {
+        if (triggerAtMillis <= System.currentTimeMillis()) return
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val triggerMillis = nextAlarm.triggerAt
-            .atZone(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli() + 2500L
-
-        if (triggerMillis <= System.currentTimeMillis()) return
-
         val pending = PendingIntent.getBroadcast(
             context,
-            REQ_CODE_TRIGGER,
+            requestCode,
             Intent(context, AlarmTriggerReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pending)
+        val canUseExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+        if (canUseExact) {
+            val info = AlarmManager.AlarmClockInfo(triggerAtMillis, buildOpenAppPendingIntent(context))
+            alarmManager.setAlarmClock(info, pending)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+        }
+    }
+
+    private fun scheduleAlarmTrigger(context: Context, nextAlarm: NextAlarmInfo) {
+        val triggerMillis = nextAlarm.triggerAt
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli() + 2500L
+        scheduleExactOrIdle(context, triggerMillis, REQ_CODE_TRIGGER)
+    }
+
+    fun scheduleSnoozeCheck(context: Context, delaySeconds: Long) {
+        val safeDelayMs = (delaySeconds.coerceAtLeast(10L) * 1000L) + 2000L
+        scheduleExactOrIdle(context, System.currentTimeMillis() + safeDelayMs, REQ_CODE_SNOOZE_TRIGGER)
     }
 
     private fun cancelScheduledTrigger(context: Context) {
@@ -163,15 +202,7 @@ object AlarmNotificationManager {
         ensureChannels(context)
         if (!hasNotificationPermission(context)) return
 
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val openPending = PendingIntent.getActivity(
-            context,
-            REQ_CODE_OPEN_APP,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val openPending = buildOpenAppPendingIntent(context)
 
         val stopPending = PendingIntent.getBroadcast(
             context,
@@ -189,15 +220,13 @@ object AlarmNotificationManager {
 
         val title = if (snoozed) "CoolClock · In Snooze" else "CoolClock · Sveglia attiva!"
         val text = if (snoozed) {
-            val m = snoozeRemainingSec / 60
-            val s = snoozeRemainingSec % 60
-            "Riprenderà tra %02d:%02d".format(m, s)
+            label?.takeIf { it.isNotBlank() } ?: "Snooze in corso"
         } else {
             label?.takeIf { it.isNotBlank() } ?: "Sveglia in riproduzione"
         }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_RINGING)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_stat_coolclock)
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
@@ -206,7 +235,13 @@ object AlarmNotificationManager {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
 
-        if (!snoozed) {
+        if (snoozed && snoozeRemainingSec > 0) {
+            builder
+                .setWhen(System.currentTimeMillis() + snoozeRemainingSec * 1000L)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        } else if (!snoozed) {
             builder.addAction(0, "Snooze", snoozePending)
         }
         builder.addAction(0, "Stop", stopPending)

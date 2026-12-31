@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left and right feet -->
+    <path
+        android:strokeColor="#7CC6FE"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:pathData="M42,74 L37,81" />
+    <path
+        android:strokeColor="#7CC6FE"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:pathData="M66,74 L71,81" />
+
+    <!-- Twin alarm bells -->
+    <path
+        android:fillColor="#7CC6FE"
+        android:pathData="M31,37 C31,30.5 36.5,26.5 42.5,28.5 L34.5,39.5 C32.3,39.2 31,38.2 31,37 Z" />
+    <path
+        android:fillColor="#7CC6FE"
+        android:pathData="M77,37 C77,30.5 71.5,26.5 65.5,28.5 L73.5,39.5 C75.7,39.2 77,38.2 77,37 Z" />
+
+    <!-- Subtle top radio/sound arcs -->
+    <path
+        android:strokeColor="#FFB74D"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M46,27 A12,12 0 0,1 62,27" />
+    <path
+        android:strokeColor="#FFB74D"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M42,22.5 A18,18 0 0,1 66,22.5" />
+
+    <!-- Outer clock bezel -->
+    <path
+        android:fillColor="#7CC6FE"
+        android:pathData="M54,55m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <!-- Clock face -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,55m-18,0a18,18 0,1 1,36 0a18,18 0,1 1,-36 0" />
+
+    <!-- Minimal hour tick marks -->
+    <path
+        android:strokeColor="#164270"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M54,40.5 L54,43" />
+    <path
+        android:strokeColor="#164270"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M54,67 L54,69.5" />
+    <path
+        android:strokeColor="#164270"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M39.5,55 L42,55" />
+    <path
+        android:strokeColor="#164270"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M66,55 L68.5,55" />
+
+    <!-- Clock hands (10:10 look) -->
+    <path
+        android:strokeColor="#0D2B4E"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M54,55 L46.5,49.5" />
+    <path
+        android:strokeColor="#FFB74D"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M54,55 L63.5,47.5" />
+    <!-- Center pin -->
+    <path
+        android:fillColor="#0D2B4E"
+        android:pathData="M54,55m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0" />
+</vector>

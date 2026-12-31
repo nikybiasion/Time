@@ -62,6 +62,7 @@ struct AlarmItem {
     uint8_t minute                   = 0;
     uint8_t daysMask                 = 0;  // bit 0=Sun .. bit 6=Sat
     char date[CC_MAX_DATE_LEN]       = ""; // optional YYYY-MM-DD
+    char skipDate[CC_MAX_DATE_LEN]   = ""; // optional YYYY-MM-DD to skip once
     char label[CC_MAX_LABEL_LEN]     = "";
     bool enabled                     = true;
     AudioSourceType sourceType       = AudioSourceType::SD_MP3;

@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -375,7 +376,7 @@ fun SettingsScreen(
                             Text(pirText, style = MaterialTheme.typography.bodySmall)
                         }
                         Icon(
-                            imageVector = if (state.status.pirMotion) Icons.Default.DirectionsRun else Icons.Default.Sensors,
+                            imageVector = if (state.status.pirMotion) Icons.AutoMirrored.Filled.DirectionsRun else Icons.Default.Sensors,
                             contentDescription = null,
                             tint = if (state.status.pirMotion) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )

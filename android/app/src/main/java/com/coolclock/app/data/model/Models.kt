@@ -50,6 +50,7 @@ data class AlarmDto(
     val minute: Int = 0,
     val daysMask: Int = 0, // bit 0=Dom .. bit 6=Sab
     val date: String = "", // YYYY-MM-DD optional
+    val skipDate: String = "", // YYYY-MM-DD optional single occurrence skip
     val label: String = "",
     val enabled: Boolean = true,
     val sourceType: String = "sd", // "sd" | "radio"

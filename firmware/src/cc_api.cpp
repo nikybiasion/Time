@@ -72,6 +72,7 @@ static void serializeAlarm(JsonObject obj, const AlarmItem& a) {
     obj["minute"]       = a.minute;
     obj["daysMask"]     = a.daysMask;
     obj["date"]         = a.date;
+    obj["skipDate"]     = a.skipDate;
     obj["label"]        = a.label;
     obj["enabled"]      = a.enabled;
     obj["sourceType"]   = sourceTypeToStr(a.sourceType);
@@ -87,6 +88,7 @@ static void applyAlarmFromJson(AlarmItem& a, const JsonDocument& doc) {
     if (!doc["minute"].isNull())       a.minute = doc["minute"].as<uint8_t>() % 60;
     if (!doc["daysMask"].isNull())     a.daysMask = doc["daysMask"].as<uint8_t>();
     if (!doc["date"].isNull())         strlcpy(a.date, doc["date"] | "", CC_MAX_DATE_LEN);
+    if (!doc["skipDate"].isNull())     strlcpy(a.skipDate, doc["skipDate"] | "", CC_MAX_DATE_LEN);
     if (!doc["label"].isNull())        strlcpy(a.label, doc["label"] | "", CC_MAX_LABEL_LEN);
     if (!doc["enabled"].isNull())      a.enabled = doc["enabled"].as<bool>();
     if (!doc["sourceType"].isNull())   a.sourceType = strToSourceType(doc["sourceType"] | "sd");

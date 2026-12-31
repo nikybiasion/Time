@@ -6,6 +6,7 @@ import com.coolclock.app.data.network.ApiClient
 import com.coolclock.app.data.ota.AppUpdater
 import com.coolclock.app.ui.screens.computeNextAlarm
 import com.coolclock.app.ui.screens.formatDaysMask
+import com.coolclock.app.ui.screens.formatNextAlarmStatic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -82,5 +83,26 @@ class ModelsTest {
         assertNotNull(next)
         assertEquals(2L, next!!.alarm.id)
         assertEquals(LocalDateTime.of(2026, 12, 5, 15, 30), next.triggerAt)
+        assertEquals("Oggi alle 15:30", formatNextAlarmStatic(next, now))
+    }
+
+    @Test
+    fun computeNextAlarm_skipsMatchingSkipDate() {
+        // Monday 2026-12-07 06:00
+        val now = LocalDateTime.of(2026, 12, 7, 6, 0)
+        val alarms = listOf(
+            AlarmDto(
+                id = 1,
+                hour = 7,
+                minute = 0,
+                daysMask = 0b0111110, // Mon-Fri
+                skipDate = "2026-12-07",
+                enabled = true
+            )
+        )
+        val next = computeNextAlarm(alarms, now)
+        assertNotNull(next)
+        // Should skip Monday 7th and pick Tuesday 8th
+        assertEquals(LocalDateTime.of(2026, 12, 8, 7, 0), next!!.triggerAt)
     }
 }

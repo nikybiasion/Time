@@ -114,6 +114,7 @@ bool alarmsLoad() {
         a.minute     = obj["minute"] | 0;
         a.daysMask   = obj["daysMask"] | 0;
         strlcpy(a.date, obj["date"] | "", CC_MAX_DATE_LEN);
+        strlcpy(a.skipDate, obj["skipDate"] | "", CC_MAX_DATE_LEN);
         strlcpy(a.label, obj["label"] | "", CC_MAX_LABEL_LEN);
         a.enabled    = obj["enabled"] | true;
         a.sourceType = strToSourceType(obj["sourceType"] | "sd");
@@ -137,6 +138,7 @@ bool alarmsSave() {
         obj["minute"]       = a.minute;
         obj["daysMask"]     = a.daysMask;
         obj["date"]         = a.date;
+        obj["skipDate"]     = a.skipDate;
         obj["label"]        = a.label;
         obj["enabled"]      = a.enabled;
         obj["sourceType"]   = sourceTypeToStr(a.sourceType);

@@ -7,8 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -21,6 +23,7 @@ import com.coolclock.app.data.notification.AlarmNotificationManager
 import com.coolclock.app.ui.CoolClockViewModel
 import com.coolclock.app.ui.screens.*
 import com.coolclock.app.ui.theme.CoolClockTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,7 +41,8 @@ class MainActivity : ComponentActivity() {
 fun CoolClockApp(vm: CoolClockViewModel = viewModel()) {
     val state by vm.ui.collectAsState()
     val context = LocalContext.current
-    var currentTab by remember { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+    val coroutineScope = rememberCoroutineScope()
     var showBleSetup by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<AlarmDto?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -109,35 +113,34 @@ fun CoolClockApp(vm: CoolClockViewModel = viewModel()) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(
-                    selected = currentTab == 0,
-                    onClick = { currentTab = 0 },
-                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                    label = { Text("Home") }
+                val tabs = listOf(
+                    Triple(0, Icons.Default.Home, "Home"),
+                    Triple(1, Icons.Default.Alarm, "Sveglie"),
+                    Triple(2, Icons.Default.LibraryMusic, "Audio/SD"),
+                    Triple(3, Icons.Default.Settings, "Impostazioni")
                 )
-                NavigationBarItem(
-                    selected = currentTab == 1,
-                    onClick = { currentTab = 1 },
-                    icon = { Icon(Icons.Default.Alarm, contentDescription = null) },
-                    label = { Text("Sveglie") }
-                )
-                NavigationBarItem(
-                    selected = currentTab == 2,
-                    onClick = { currentTab = 2 },
-                    icon = { Icon(Icons.Default.LibraryMusic, contentDescription = null) },
-                    label = { Text("Audio/SD") }
-                )
-                NavigationBarItem(
-                    selected = currentTab == 3,
-                    onClick = { currentTab = 3 },
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text("Impostazioni") }
-                )
+                tabs.forEach { (idx, icon, label) ->
+                    NavigationBarItem(
+                        selected = pagerState.currentPage == idx,
+                        onClick = {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(idx)
+                            }
+                        },
+                        icon = { Icon(icon, contentDescription = null) },
+                        label = { Text(label) }
+                    )
+                }
             }
         }
     ) { padding ->
-        Box(modifier = Modifier.padding(padding)) {
-            when (currentTab) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) { page ->
+            when (page) {
                 0 -> DashboardScreen(
                     state = state,
                     onStopAlarm = { vm.stopAlarm() },

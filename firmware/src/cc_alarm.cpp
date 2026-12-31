@@ -61,9 +61,14 @@ static bool matchesAlarm(const AlarmItem& a, const struct tm& t) {
     if (!a.enabled) return false;
     if (a.hour != t.tm_hour || a.minute != t.tm_min) return false;
 
+    char today[11];
+    snprintf(today, sizeof(today), "%04d-%02d-%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday);
+
+    if (strlen(a.skipDate) == 10 && strcmp(a.skipDate, today) == 0) {
+        return false;
+    }
+
     if (strlen(a.date) == 10) {
-        char today[11];
-        snprintf(today, sizeof(today), "%04d-%02d-%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday);
         return strcmp(a.date, today) == 0;
     }
 

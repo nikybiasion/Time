@@ -44,21 +44,24 @@ fun computeNextAlarm(
             alarm.date.isNotBlank() -> {
                 try {
                     val dt = LocalDate.parse(alarm.date).atTime(alarm.hour, alarm.minute)
-                    if (dt.isAfter(now)) dt else null
+                    if (dt.isAfter(now) && dt.toLocalDate().toString() != alarm.skipDate) dt else null
                 } catch (_: Exception) {
                     null
                 }
             }
             alarm.daysMask == 0 -> {
                 val today = now.toLocalDate().atTime(alarm.hour, alarm.minute)
-                if (today.isAfter(now)) today else today.plusDays(1)
+                val first = if (today.isAfter(now)) today else today.plusDays(1)
+                if (first.toLocalDate().toString() == alarm.skipDate) null else first
             }
             else -> {
                 (0L..7L).asSequence()
                     .map { offset -> now.toLocalDate().plusDays(offset).atTime(alarm.hour, alarm.minute) }
                     .firstOrNull { dt ->
                         val bit = dayOfWeekToFirmwareBit(dt.dayOfWeek)
-                        (alarm.daysMask and (1 shl bit)) != 0 && dt.isAfter(now)
+                        (alarm.daysMask and (1 shl bit)) != 0 &&
+                            dt.isAfter(now) &&
+                            dt.toLocalDate().toString() != alarm.skipDate
                     }
             }
         }
@@ -71,7 +74,7 @@ fun computeNextAlarm(
     return best
 }
 
-fun formatNextAlarmSummary(info: NextAlarmInfo, now: LocalDateTime = LocalDateTime.now()): String {
+fun formatNextAlarmStatic(info: NextAlarmInfo, now: LocalDateTime = LocalDateTime.now()): String {
     val today = now.toLocalDate()
     val targetDate = info.triggerAt.toLocalDate()
     val timeStr = "%02d:%02d".format(info.triggerAt.hour, info.triggerAt.minute)
@@ -82,6 +85,10 @@ fun formatNextAlarmSummary(info: NextAlarmInfo, now: LocalDateTime = LocalDateTi
         else -> "${italianDayShort(info.triggerAt.dayOfWeek)} ${targetDate.dayOfMonth}/${targetDate.monthValue}"
     }
 
+    return "$dayStr alle $timeStr"
+}
+
+fun formatNextAlarmSummary(info: NextAlarmInfo, now: LocalDateTime = LocalDateTime.now()): String {
     val totalMinutes = Duration.between(now, info.triggerAt).toMinutes().coerceAtLeast(1)
     val days = totalMinutes / (24 * 60)
     val hours = (totalMinutes % (24 * 60)) / 60
@@ -93,5 +100,5 @@ fun formatNextAlarmSummary(info: NextAlarmInfo, now: LocalDateTime = LocalDateTi
         else -> "tra ${mins}m"
     }
 
-    return "$dayStr alle $timeStr ($countdown)"
+    return "${formatNextAlarmStatic(info, now)} ($countdown)"
 }
